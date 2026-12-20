@@ -27,6 +27,8 @@ export type ArticleView =
 export interface ListOptions {
   unreadOnly: boolean;
   sort: SortOrder;
+  /** Auch von Regeln ausgeblendete Artikel zeigen (FA-E.2.3) */
+  includeHidden?: boolean;
 }
 
 export function viewKey(view: ArticleView, options: ListOptions): string {
@@ -108,6 +110,7 @@ export const useArticlesStore = defineStore('articles', () => {
       ...(currentView.kind === 'saved' ? { saveFolderId: currentView.id } : {}),
       ...(currentView.kind === 'starred' ? { starred: true } : {}),
       unreadOnly: options.value.unreadOnly,
+      ...(options.value.includeHidden ? { includeHidden: true } : {}),
       sort: options.value.sort,
       cursor,
       size: PAGE_SIZE,
@@ -210,7 +213,10 @@ export const useArticlesStore = defineStore('articles', () => {
       return;
     }
     updateLocal(id, { read: true });
-    subscriptions.applyReadDelta(item.feedId, -1);
+    // Ausgeblendete zählen nicht als ungelesen
+    if (!item.hidden) {
+      subscriptions.applyReadDelta(item.feedId, -1);
+    }
     markReadQueue().add(id);
   }
 
@@ -231,7 +237,9 @@ export const useArticlesStore = defineStore('articles', () => {
       return;
     }
     updateLocal(id, { read: false });
-    subscriptions.applyReadDelta(item.feedId, 1);
+    if (!item.hidden) {
+      subscriptions.applyReadDelta(item.feedId, 1);
+    }
     try {
       await q.flush();
       await api.markRead([id], false);
@@ -269,6 +277,24 @@ export const useArticlesStore = defineStore('articles', () => {
       reportError(error);
       return null;
     }
+  }
+
+  /** Einzelner Artikel unter /article/:id, z. B. aus einer Benachrichtigung (FA-E.3.2). */
+  async function showSingle(id: number): Promise<Article | null> {
+    ++generation;
+    view.value = null;
+    items.value = [];
+    nextCursor.value = null;
+    hasMore.value = false;
+    loadError.value = null;
+    delete details.value[id];
+    const article = await loadDetail(id);
+    if (article) {
+      items.value = [{ ...article }];
+      selectedId.value = id;
+      openId.value = id;
+    }
+    return article;
   }
 
   function select(id: number | null) {
@@ -408,6 +434,7 @@ export const useArticlesStore = defineStore('articles', () => {
     unreadInView,
     canMarkAllRead,
     loadView,
+    showSingle,
     reload,
     loadMore,
     find,

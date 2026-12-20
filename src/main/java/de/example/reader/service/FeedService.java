@@ -3,6 +3,7 @@ package de.example.reader.service;
 import de.example.reader.domain.Article;
 import de.example.reader.domain.Feed;
 import de.example.reader.domain.FeedFolder;
+import de.example.reader.domain.RuleScope;
 import de.example.reader.fetch.FeedCandidate;
 import de.example.reader.fetch.FeedDiscovery;
 import de.example.reader.fetch.FeedParser;
@@ -15,6 +16,7 @@ import de.example.reader.fetch.UrlUtils;
 import de.example.reader.repository.ArticleRepository;
 import de.example.reader.repository.FeedFolderRepository;
 import de.example.reader.repository.FeedRepository;
+import de.example.reader.repository.RuleRepository;
 import de.example.reader.search.IndexSyncService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -41,11 +43,12 @@ public class FeedService {
     private final FeedDiscovery discovery;
     private final ArticleIngestService ingest;
     private final IndexSyncService indexSync;
+    private final RuleRepository rules;
     private final Clock clock;
 
     public FeedService(FeedRepository feeds, FeedFolderRepository folders, ArticleRepository articles,
                        HttpFetcher fetcher, FeedParser parser, FeedDiscovery discovery, ArticleIngestService ingest,
-                       IndexSyncService indexSync, Clock clock) {
+                       IndexSyncService indexSync, RuleRepository rules, Clock clock) {
         this.feeds = feeds;
         this.folders = folders;
         this.articles = articles;
@@ -54,6 +57,7 @@ public class FeedService {
         this.discovery = discovery;
         this.ingest = ingest;
         this.indexSync = indexSync;
+        this.rules = rules;
         this.clock = clock;
     }
 
@@ -177,6 +181,8 @@ public class FeedService {
             kept.setFeed(null);
         }
         articles.flush();
+        // Regeln nur für dieses Abo entfallen
+        rules.deleteByScope(RuleScope.FEED, id);
         feeds.delete(feed);
     }
 

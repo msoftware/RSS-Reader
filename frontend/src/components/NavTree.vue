@@ -125,6 +125,7 @@
         @rename="renameFeed"
         @move="moveFeed"
         @refresh="refreshFeed"
+        @toggle-notify="toggleNotify"
         @remove="unsubscribe"
       />
     </q-expansion-item>
@@ -152,6 +153,7 @@
       @rename="renameFeed"
       @move="moveFeed"
       @refresh="refreshFeed"
+      @toggle-notify="toggleNotify"
       @remove="unsubscribe"
     />
     <q-item v-if="subscriptions.data && !subscriptions.hasFeeds" class="text-grey-8 text-caption">
@@ -353,6 +355,23 @@ function moveFeed(feed: Feed) {
       .then(afterChange)
       .catch(notifyError);
   });
+}
+
+/** „Bei neuen Artikeln benachrichtigen“ (FA-E.3.7) */
+async function toggleNotify(feed: Feed) {
+  try {
+    const updated = await api.setFeedNotify(feed.id, !feed.notifyOnNew);
+    feed.notifyOnNew = updated.notifyOnNew;
+    $q.notify({
+      type: 'positive',
+      message: updated.notifyOnNew
+        ? `Benachrichtigung für „${feed.title}“ eingeschaltet`
+        : `Benachrichtigung für „${feed.title}“ ausgeschaltet`,
+      timeout: 2000,
+    });
+  } catch (error) {
+    notifyError(error);
+  }
 }
 
 async function refreshFeed(feed: Feed) {

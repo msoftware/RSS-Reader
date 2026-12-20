@@ -134,6 +134,91 @@ Indexänderungen der letzten Sekunde fehlen. Fehlende Artikel erkennt der Start 
 Anzahl in der Datenbank) und baut den Index neu auf. Ein abweichender Gelesen- oder Stern-Status im
 Index wirkt sich nur auf die Suchfilter aus, bis der Artikel das nächste Mal geändert wird.
 
+## Regeln (Abschnitt 10.2)
+
+**Wann Regeln laufen.** Beim Abruf für jeden neuen Artikel nach der Duplikaterkennung, vor dem
+Speichern (FA-E.2.4). Auch die Artikel, die beim Abonnieren schon im Feed stehen, laufen durch die
+Regeln, lösen aber keine Benachrichtigung aus: Sonst käme beim Abonnieren eine Flut alter Meldungen.
+Geänderte Artikel (neuer Titel oder Inhalt) laufen nicht erneut durch die Regeln.
+
+**Kein `negate` an Bedingungen.** Das Datenmodell im Anforderungsdokument nennt ein Feld `negate`.
+Der Operator „enthält nicht“ deckt den Bedarf ab; eine zweite Art der Verneinung hätte den Editor nur
+verwirrender gemacht. Fehlende Werte (z. B. kein Autor) erfüllen nur „enthält nicht“.
+
+**Feld „Inhalt“** prüft den Klartext ohne HTML-Tags, damit „enthält ‚b‘“ nicht auf `<b>` trifft.
+
+**Kategorien** speichert der Abruf jetzt mit (`article.categories`, zeilengetrennt, höchstens 1000
+Zeichen), damit „Testen“ und „Auf vorhandene anwenden“ sie auch für gespeicherte Artikel kennen.
+
+**Regel ohne Bedingung** trifft jeden Artikel im Geltungsbereich, unabhängig von „alle“ oder „eine“.
+Darauf baut „Bei neuen Artikeln benachrichtigen“ je Abo (FA-E.3.7) auf.
+
+**`notifyOnNew` wird abgeleitet statt gespeichert.** Ein Abo gilt als „benachrichtigen“, wenn es eine
+eingeschaltete Regel nur für dieses Abo ohne Bedingung mit genau der Aktion „Benachrichtigung senden“
+gibt. Eine eigene Spalte in `feed` könnte von der Regel abweichen, etwa wenn man die Regel löscht.
+
+**Doppelte Aktionen** werden beim Speichern zusammengefasst. Nur „In Speicherordner speichern“ darf
+mehrfach vorkommen, mit verschiedenen Ordnern. Je Regel und Artikel geht höchstens eine
+Benachrichtigung raus.
+
+**Mehrere Regeln blenden aus.** `hiddenByRuleId` merkt sich die erste Regel, die ausblendet.
+
+**Ausgeblendete Artikel** fehlen in „Alle Artikel“, Feed-Ordnern und Abos und zählen nicht als
+ungelesen. „Mit Stern“, Speicherordner und die Suche zeigen sie dagegen: Dort sucht man bewusst. Der
+Schalter „Ausgeblendete zeigen“ in der Liste ist Teil der URL (`?hidden=1`) und wird nicht gespeichert.
+
+**„Testen“** prüft die 500 neuesten Artikel nach Veröffentlichungsdatum, auch für einen noch nicht
+gespeicherten Entwurf (`POST /api/rules/test`).
+
+**„Auf vorhandene anwenden“** zählt zuerst (`dryRun=true`) für die Rückfrage, prüft dann alle Artikel
+in Blöcken zu 500 und ändert sie per Massen-Update. Benachrichtigungen werden dabei nicht gesendet.
+
+**Aufräumen.** Beim Abbestellen eines Abos und beim Löschen eines Feed-Ordners entfallen die Regeln, die
+nur dafür gelten. Wird ein Speicherordner gelöscht, entfällt die Aktion „dort speichern“ (die Regel
+bleibt). Beides löst die Datenbank über Fremdschlüssel bzw. eine gezielte Löschabfrage.
+
+**KI-Bedingung (FA-E.2.8)** fehlt, solange Abschnitt 9 nicht umgesetzt ist.
+
+## Benachrichtigungen (Abschnitt 10.3)
+
+**Kodierung.** HTTP-Header sind nur für ASCII sicher. Titel und Tags mit Umlauten gehen deshalb als
+RFC 2047 (`=?UTF-8?B?…?=`) raus, wie ntfy es ab Version 2.4 unterstützt. Der Nachrichtentext steht im
+Body als UTF-8.
+
+**Versand nach dem Commit, nacheinander.** Benachrichtigungen gehen erst nach erfolgreichem Speichern
+der Artikel raus, in einem eigenen Thread, eine nach der anderen. So bremst ein langsamer ntfy-Server
+den Abruf nicht, und die Zählung für die Drosselung stimmt. Eine Warteschlange, die einen Neustart
+übersteht, gibt es nicht: Beim Beenden noch nicht gesendete Meldungen entfallen.
+
+**Drosselung.** Gezählt werden gesendete Nachrichten je Regel in der letzten Stunde (gleitend). Die
+zurückgehaltenen Artikel gehen als eine Sammelnachricht „N weitere Artikel für ‚Regel‘“, sobald die
+Regel wieder senden darf. Ein Hintergrundjob prüft das jede Minute. Mit gesetzter App-Adresse führt
+ihr Klick auf die Liste des Geltungsbereichs.
+
+**Wiederholungen** bei Netzwerkfehlern, HTTP 5xx und 429: bis zu dreimal, mit 2, 4 und 8 Sekunden
+Pause. Andere 4xx-Antworten (z. B. falsches Token) werden nicht wiederholt.
+
+**Ruhezeit** in der Zeitzone des Systems (einstellbar über `reader.notifications.zone`). Sie darf über
+Mitternacht gehen. Zurückgehaltene Artikel kommen am Ende als eine Sammelnachricht mit der Anzahl je
+Regel.
+
+**Klick-Links.** Standard ist das Original, weil das Smartphone die lokal laufende App meist nicht
+erreicht. Mit gesetzter App-Adresse kann der Klick stattdessen `/article/{id}` öffnen. Diese Seite
+zeigt den einzelnen Artikel und markiert ihn als gelesen.
+
+**Zugangsdaten.** Token und Passwort liegen mit AES-GCM verschlüsselt in der Tabelle `setting`. Der
+Schlüssel kommt aus `READER_SECRET` (per SHA-256 auf 256 Bit gebracht) oder aus `data/secret.key`, die
+beim ersten Start entsteht. Unter Windows lassen sich POSIX-Rechte nicht setzen; die App schränkt die
+Datei dort so weit ein, wie Java es erlaubt. Die API liefert nur `hasToken` und `hasPassword`. Beim
+Speichern bedeutet ein fehlendes Feld „unverändert“, ein leeres „entfernen“. Passt der Schlüssel nicht
+mehr, gelten die Zugangsdaten als nicht gesetzt (Warnung im Log, ohne Inhalt).
+
+**Topic-Vorschlag.** Ist noch kein Topic gespeichert, schlägt die Oberfläche ein zufälliges aus 24
+Zeichen (a–z, 0–9) vor, erzeugt mit `crypto.getRandomValues`.
+
+**Log.** Jede Benachrichtigung landet in `notification_log` (gesendet, fehlgeschlagen, gedrosselt,
+Ruhezeit, in Sammelnachricht). Die tägliche Bereinigung löscht Einträge, die älter als 30 Tage sind.
+
 ## Startzeit
 
 Gemessen auf dem Entwicklungsrechner (Windows 11, Java 21): `java -jar target/rss-reader.jar` startet

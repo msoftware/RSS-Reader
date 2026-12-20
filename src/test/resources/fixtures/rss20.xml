@@ -11,6 +11,8 @@
       <guid isPermaLink="false">blog-1</guid>
       <pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate>
       <dc:creator>Max Muster</dc:creator>
+      <category>Bauen</category>
+      <category>3D-Druck</category>
       <description>Kurzfassung</description>
       <content:encoded><![CDATA[<p>Ganze <b>Häuser</b> entstehen im Drucker. Die Bauindustrie staunt.</p><img src="/img/haus.jpg" alt="Haus">]]></content:encoded>
       <enclosure url="https://blog.example.org/img/titel.jpg" type="image/jpeg" length="1234"/>

@@ -7,6 +7,7 @@ public record ArticleQuery(
         Long saveFolderId,
         boolean starred,
         boolean unreadOnly,
+        boolean includeHidden,
         String sort,
         String cursor,
         Integer size) {

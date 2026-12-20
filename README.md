@@ -3,7 +3,8 @@
 Selbst gehosteter Feed-Reader für einen Nutzer im Stil des Google Reader. Er abonniert RSS- und
 Atom-Feeds, zeigt die Artikel in einer kompakten oder erweiterten Liste und markiert sie beim
 Durchscrollen automatisch als gelesen. Mit Sternen, Speicherordnern, Volltextsuche, OPML-Import und
--Export sowie Tastaturkürzeln.
+-Export, Tastaturkürzeln sowie Regeln, die neue Artikel automatisch markieren, speichern, ausblenden
+oder als Push-Nachricht über [ntfy](https://ntfy.sh/) melden.
 
 Backend: Spring Boot 4.2, Hibernate ORM 7, H2 (Datei), Flyway, ROME, jsoup, Hibernate Search mit Lucene.
 Frontend: Vue 3, Quasar 2, Pinia, Vue Router, Axios. Beides wird zu einem JAR gebaut.
@@ -66,9 +67,25 @@ java -jar target/rss-reader.jar --reader.data-dir=/var/lib/rss-reader
 | `reader.retention.cron` | `0 30 3 * * *` | Zeitpunkt der täglichen Bereinigung |
 | `reader.retention.keep-per-feed` | `200` | So viele neueste Artikel je Abo löscht die Bereinigung nie |
 | `reader.allowed-origins` | leer | Zusätzlich erlaubte Origins für schreibende API-Aufrufe |
+| `reader.notifications.hourly-limit` | `10` | Höchstens so viele Benachrichtigungen je Regel und Stunde |
+| `reader.notifications.zone` | Systemzeitzone | Zeitzone für die Ruhezeit |
+| `READER_SECRET` (Umgebung) | leer | Schlüssel für gespeicherte Zugangsdaten statt `data/secret.key` |
 
 Abrufintervall, Aufbewahrungsdauer, Ansicht, Sortierung und dunkles Farbschema stellt man in der
-Oberfläche unter „Einstellungen“ ein.
+Oberfläche unter „Einstellungen“ ein, ebenso Regeln und Benachrichtigungen.
+
+### Regeln und Benachrichtigungen
+
+Unter „Einstellungen → Regeln verwalten“ prüfen Regeln jeden neuen Artikel beim Abruf, zum Beispiel
+„Titel enthält ‚Release‘ → Stern setzen und benachrichtigen“. „Testen“ zeigt, welche der letzten 500
+Artikel getroffen wären, „Auf vorhandene anwenden“ wirkt nachträglich (ohne Benachrichtigungen).
+Aus einem geöffneten Artikel heraus legt „Regel erstellen“ eine Regel mit Abo und Autor als Vorschlag an.
+
+Für Push-Nachrichten unter „Einstellungen → Benachrichtigungen (ntfy)“ ein Topic eintragen und in der
+ntfy-App dasselbe Topic abonnieren. Auf ntfy.sh kann jeder ein Topic lesen, der den Namen kennt: Ein
+zufälliges Topic, ein Zugangstoken oder ein eigener ntfy-Server schützen davor. Token und Passwort
+liegen mit AES-GCM verschlüsselt in der Datenbank, der Schlüssel in `data/secret.key`. Einzelne Abos
+melden neue Artikel auch direkt über ihr Kontextmenü („Bei neuen Artikeln benachrichtigen“).
 
 ## Backup
 
@@ -82,6 +99,8 @@ cp -r data data-backup-$(date +%F)
 Zum Wiederherstellen die Anwendung stoppen, `data` durch die Kopie ersetzen und neu starten. Fehlt
 der Ordner `data/index` oder passt er nicht zur Datenbank, baut die Anwendung den Suchindex beim Start
 im Hintergrund neu auf. Zusätzlich sichert der OPML-Export („Menü → OPML-Export“) die Abo-Liste.
+Die Datei `data/secret.key` gehört zum Backup: Ohne sie sind gespeicherte ntfy-Zugangsdaten nicht mehr
+lesbar und müssen neu eingegeben werden.
 
 ## Nur lokal betreiben
 
@@ -155,6 +174,8 @@ gelesen, `1`/`2` erweiterte/kompakte Ansicht, `/` Suche.
 │   ├── fetch/                   HTTP-Abruf, Parser (ROME), Feed-Erkennung, HTML-Bereinigung
 │   ├── search/                  Hibernate Search: Analyzer, Suche, Indexpflege
 │   ├── opml/                    Import und Export
+│   ├── rules/                   Regel-Engine, Regeln verwalten, testen und anwenden
+│   ├── notify/                  ntfy-Versand, Drosselung, Ruhezeit, verschlüsselte Zugangsdaten
 │   ├── perf/                    Seed-Skript (Profil perf)
 │   └── web/                     REST-Controller, DTOs, Fehlerbehandlung, Sicherheits-Header
 ├── src/main/resources/db/migration/   Flyway-Skripte
@@ -163,6 +184,7 @@ gelesen, `1`/`2` erweiterte/kompakte Ansicht, `/` Suche.
     ├── src/stores/              Pinia: subscriptions, articles, settings
     ├── src/composables/         useMarkReadOnScroll, useKeyboardShortcuts
     ├── src/components/          ArticleList, ArticleRow, ArticleCard, ArticleContent, NavTree, Dialoge
+    ├── src/pages/               Artikelliste, Einzelartikel, Regeln, Einstellungen
     ├── test/unit/               Vitest
     └── e2e/                     Playwright
 ```

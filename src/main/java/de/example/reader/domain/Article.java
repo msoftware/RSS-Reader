@@ -25,6 +25,7 @@ import org.hibernate.search.mapper.pojo.mapping.definition.annotation.ObjectPath
 import org.hibernate.search.mapper.pojo.mapping.definition.annotation.PropertyValue;
 
 import java.time.Instant;
+import java.util.List;
 
 import static de.example.reader.search.GermanAnalysisConfigurer.GERMAN;
 import static de.example.reader.search.GermanAnalysisConfigurer.GERMAN_HTML;
@@ -102,6 +103,17 @@ public class Article {
     @Column(name = "starred_at")
     private Instant starredAt;
 
+    /** Von einer Regel ausgeblendet (FA-E.2.3): zählt nicht als ungelesen. */
+    @Column(nullable = false)
+    private boolean hidden;
+
+    @Column(name = "hidden_by_rule_id")
+    private Long hiddenByRuleId;
+
+    /** Kategorien aus dem Feed, durch Zeilenumbruch getrennt (Bedingung „Kategorie“, FA-E.2.2). */
+    @Column(length = 1000)
+    private String categories;
+
     protected Article() {
     }
 
@@ -141,6 +153,11 @@ public class Article {
             this.starred = starred;
             this.starredAt = starred ? now : null;
         }
+    }
+
+    public void hide(Long ruleId) {
+        this.hidden = true;
+        this.hiddenByRuleId = ruleId;
     }
 
     public Long getId() {
@@ -245,5 +262,33 @@ public class Article {
 
     public Instant getStarredAt() {
         return starredAt;
+    }
+
+    public boolean isHidden() {
+        return hidden;
+    }
+
+    public Long getHiddenByRuleId() {
+        return hiddenByRuleId;
+    }
+
+    public List<String> getCategoryList() {
+        return categories == null || categories.isEmpty() ? List.of() : List.of(categories.split("\n"));
+    }
+
+    /** Speichert die Kategorien, gekürzt auf die Spaltenlänge (ganze Einträge). */
+    public void setCategoryList(List<String> list) {
+        StringBuilder joined = new StringBuilder();
+        for (String category : list) {
+            String clean = category == null ? "" : category.replace('\n', ' ').strip();
+            if (clean.isEmpty() || joined.length() + clean.length() + 1 > 1000) {
+                continue;
+            }
+            if (!joined.isEmpty()) {
+                joined.append('\n');
+            }
+            joined.append(clean);
+        }
+        this.categories = joined.isEmpty() ? null : joined.toString();
     }
 }

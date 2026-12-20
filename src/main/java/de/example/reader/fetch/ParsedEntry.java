@@ -1,6 +1,7 @@
 package de.example.reader.fetch;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Ein geparster Artikel, Inhalt bereits bereinigt.
@@ -16,5 +17,10 @@ public record ParsedEntry(
         String content,
         String summary,
         String imageUrl,
-        Instant publishedAt) {
+        Instant publishedAt,
+        List<String> categories) {
+
+    public ParsedEntry {
+        categories = categories == null ? List.of() : List.copyOf(categories);
+    }
 }

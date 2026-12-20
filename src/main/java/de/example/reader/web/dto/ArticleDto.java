@@ -20,11 +20,12 @@ public record ArticleDto(
         boolean read,
         boolean starred,
         Instant starredAt,
+        boolean hidden,
         List<Long> saveFolderIds) {
 
     public static ArticleDto of(Article a, List<Long> saveFolderIds) {
         return new ArticleDto(a.getId(), a.getFeedId(), a.getFeedTitle(), a.getTitle(), a.getLink(), a.getAuthor(),
                 a.getSummary(), a.getContent(), a.getImageUrl(), a.getPublishedAt(), a.isRead(), a.isStarred(),
-                a.getStarredAt(), saveFolderIds);
+                a.getStarredAt(), a.isHidden(), saveFolderIds);
     }
 }

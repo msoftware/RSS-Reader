@@ -93,6 +93,12 @@
             <artifactId>jsoup</artifactId>
             <version>${jsoup.version}</version>
         </dependency>
+        <!-- Reguläre Ausdrücke in Regeln, lineare Laufzeit (FA-E.2.5) -->
+        <dependency>
+            <groupId>com.google.re2j</groupId>
+            <artifactId>re2j</artifactId>
+            <version>${re2j.version}</version>
+        </dependency>
 
         <!-- API-Dokumentation (nur Profil dev aktiv) -->
         <dependency>
@@ -230,6 +236,28 @@
                         </fileset>
                     </filesets>
                 </configuration>
+                <executions>
+                    <!-- Alte Frontend-Dateien (Namen mit Hash) vor dem Kopieren entfernen -->
+                    <execution>
+                        <id>clean-frontend-copy</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>clean</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skip.frontend}</skip>
+                            <excludeDefaultDirectories>true</excludeDefaultDirectories>
+                            <filesets>
+                                <fileset>
+                                    <directory>src/main/resources/static</directory>
+                                </fileset>
+                                <fileset>
+                                    <directory>${project.build.outputDirectory}/static</directory>
+                                </fileset>
+                            </filesets>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
 
             <plugin>
@@ -271,6 +299,8 @@
                                     <element>PACKAGE</element>
                                     <includes>
                                         <include>de.example.reader.service</include>
+                                        <include>de.example.reader.rules</include>
+                                        <include>de.example.reader.notify</include>
                                     </includes>
                                     <limits>
                                         <limit>

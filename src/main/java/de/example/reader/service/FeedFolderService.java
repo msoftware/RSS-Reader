@@ -1,9 +1,11 @@
 package de.example.reader.service;
 
 import de.example.reader.domain.FeedFolder;
+import de.example.reader.domain.RuleScope;
 import de.example.reader.fetch.TextUtils;
 import de.example.reader.repository.FeedFolderRepository;
 import de.example.reader.repository.FeedRepository;
+import de.example.reader.repository.RuleRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,10 +20,12 @@ public class FeedFolderService {
 
     private final FeedFolderRepository folders;
     private final FeedRepository feeds;
+    private final RuleRepository rules;
 
-    public FeedFolderService(FeedFolderRepository folders, FeedRepository feeds) {
+    public FeedFolderService(FeedFolderRepository folders, FeedRepository feeds, RuleRepository rules) {
         this.folders = folders;
         this.feeds = feeds;
+        this.rules = rules;
     }
 
     @Transactional(readOnly = true)
@@ -67,6 +71,8 @@ public class FeedFolderService {
     public void delete(Long id) {
         FeedFolder folder = get(id);
         feeds.clearFolder(id);
+        // Regeln nur für diesen Ordner entfallen
+        rules.deleteByScope(RuleScope.FOLDER, id);
         folders.delete(folder);
     }
 

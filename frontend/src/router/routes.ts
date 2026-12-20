@@ -17,6 +17,12 @@ const routes: RouteRecordRaw[] = [
       { path: 'saved/:id(\\d+)', name: 'saved', component: () => import('@/pages/IndexPage.vue') },
       { path: 'search', name: 'search', component: () => import('@/pages/IndexPage.vue') },
       { path: 'settings', name: 'settings', component: () => import('@/pages/SettingsPage.vue') },
+      { path: 'rules', name: 'rules', component: () => import('@/pages/RulesPage.vue') },
+      {
+        path: 'article/:id(\\d+)',
+        name: 'article',
+        component: () => import('@/pages/ArticlePage.vue'),
+      },
     ],
   },
   {

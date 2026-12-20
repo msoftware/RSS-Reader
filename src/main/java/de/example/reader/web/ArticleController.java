@@ -45,11 +45,12 @@ public class ArticleController {
                                @RequestParam(required = false) Long saveFolderId,
                                @RequestParam(defaultValue = "false") boolean starred,
                                @RequestParam(defaultValue = "false") boolean unreadOnly,
+                               @RequestParam(defaultValue = "false") boolean includeHidden,
                                @RequestParam(defaultValue = "newest") String sort,
                                @RequestParam(required = false) String cursor,
                                @RequestParam(required = false) Integer size) {
         ArticlePage page = articles.list(new ArticleQuery(feedId, feedFolderId, saveFolderId, starred, unreadOnly,
-                sort, cursor, size));
+                includeHidden, sort, cursor, size));
         List<ArticleListItemDto> items = page.rows().stream()
                 .map(r -> ArticleListItemDto.of(r, page.saveFolderIds().getOrDefault(r.id(), List.of())))
                 .toList();

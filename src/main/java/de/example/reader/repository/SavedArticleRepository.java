@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
@@ -20,6 +21,15 @@ public interface SavedArticleRepository extends JpaRepository<SavedArticle, Save
 
     @Query("select s.id.saveFolderId, count(s) from SavedArticle s group by s.id.saveFolderId")
     List<Object[]> countBySaveFolder();
+
+    /** Legt Artikel in einen Speicherordner, sofern sie dort noch nicht liegen (Regel-Aktion SAVE). */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            insert into saved_article (save_folder_id, article_id, saved_at)
+            select :folderId, a.id, :now from article a
+            where a.id in (:ids)
+              and not exists (select 1 from saved_article s where s.save_folder_id = :folderId and s.article_id = a.id)""")
+    int saveAll(@Param("folderId") Long folderId, @Param("ids") Collection<Long> ids, @Param("now") Instant now);
 
     @Modifying
     @Query("delete from SavedArticle s where s.id.saveFolderId = :folderId")

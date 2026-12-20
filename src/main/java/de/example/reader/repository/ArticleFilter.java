@@ -11,6 +11,7 @@ import java.time.Instant;
  * @param starred      nur Artikel mit Stern (sortiert nach {@code starredAt})
  * @param unreadOnly   nur ungelesene (gilt nicht für Stern- und Speicherordner-Listen)
  * @param oldestFirst  aufsteigend statt absteigend sortieren
+ * @param includeHidden auch von Regeln ausgeblendete Artikel (FA-E.2.3)
  * @param cursorKey    Sortierwert des letzten Eintrags der vorigen Seite
  * @param cursorId     ID des letzten Eintrags der vorigen Seite
  * @param limit        Anzahl Einträge
@@ -22,6 +23,7 @@ public record ArticleFilter(
         boolean starred,
         boolean unreadOnly,
         boolean oldestFirst,
+        boolean includeHidden,
         Instant cursorKey,
         Long cursorId,
         int limit) {

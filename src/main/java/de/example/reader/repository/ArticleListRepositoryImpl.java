@@ -21,7 +21,7 @@ class ArticleListRepositoryImpl implements ArticleListRepository {
         StringBuilder jpql = new StringBuilder("""
                 select new de.example.reader.repository.ArticleRow(a.id, f.id,
                 coalesce(f.customTitle, f.title, a.feedTitleSnapshot, f.feedUrl),
-                a.title, a.link, a.author, a.summary, a.imageUrl, a.publishedAt, a.read, a.starred, """)
+                a.title, a.link, a.author, a.summary, a.imageUrl, a.publishedAt, a.read, a.starred, a.hidden, """)
                 .append(sortExpr)
                 .append(") from Article a left join a.feed f");
         Map<String, Object> params = new HashMap<>();
@@ -44,6 +44,9 @@ class ArticleListRepositoryImpl implements ArticleListRepository {
         if (!filter.isCollectionView()) {
             // „Alle Artikel“, Feed-Ordner und Abos zeigen nur Artikel abonnierter Feeds
             jpql.append(" and a.feed is not null");
+            if (!filter.includeHidden()) {
+                jpql.append(" and a.hidden = false");
+            }
             if (filter.unreadOnly()) {
                 jpql.append(" and a.read = false");
             }

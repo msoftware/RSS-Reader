@@ -311,4 +311,68 @@ class ApiTest extends IntegrationTest {
         mvc.perform(get("/api/unbekannt")).andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
+
+    // --- Regeln und Benachrichtigungen ----------------------------------------------------------
+
+    @Test
+    void manageRulesOverApi() throws Exception {
+        Feed feed = feed("https://a.example/feed", "Blog", null);
+        article(feed, "Release 1.0", "Neu", T0);
+        String body = json("{'name':'Releases','conditions':[{'field':'TITLE','operator':'CONTAINS','value':'release'}],"
+                + "'actions':[{'type':'STAR'},{'type':'NOTIFY','priority':4}]}");
+        String created = mvc.perform(post("/api/rules").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.scopeType").value("ALL"))
+                .andExpect(jsonPath("$.matchMode").value("ALL"))
+                .andExpect(jsonPath("$.actions[1].priority").value(4))
+                .andReturn().getResponse().getContentAsString();
+        long id = Long.parseLong(created.replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        mvc.perform(post("/api/rules/test").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(jsonPath("$.checked").value(1))
+                .andExpect(jsonPath("$.matches[0].title").value("Release 1.0"));
+        mvc.perform(post("/api/rules/" + id + "/apply").param("dryRun", "true"))
+                .andExpect(jsonPath("$.updated").value(1));
+        mvc.perform(patch("/api/rules/" + id).contentType(MediaType.APPLICATION_JSON).content(json("{'enabled':false}")))
+                .andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.conditions", hasSize(1)));
+        mvc.perform(get("/api/rules")).andExpect(jsonPath("$", hasSize(1)));
+
+        mvc.perform(post("/api/rules").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'name':'X','actions':[{'type':'EXPLODE'}]}")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/rules").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'name':'X','conditions':[{'field':'TITLE','operator':'REGEX','value':'('}],"
+                                + "'actions':[{'type':'STAR'}]}")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("Ungültiger regulärer Ausdruck")));
+
+        mvc.perform(put("/api/feeds/" + feed.getId() + "/notify"))
+                .andExpect(jsonPath("$.notifyOnNew").value(true));
+        mvc.perform(get("/api/subscriptions"))
+                .andExpect(jsonPath("$.feeds[0].notifyOnNew").value(true));
+        mvc.perform(delete("/api/feeds/" + feed.getId() + "/notify"))
+                .andExpect(jsonPath("$.notifyOnNew").value(false));
+
+        mvc.perform(delete("/api/rules/" + id)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/rules/" + id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void notificationSettingsNeverContainSecrets() throws Exception {
+        mvc.perform(get("/api/notifications/settings"))
+                .andExpect(jsonPath("$.serverUrl").value("https://ntfy.sh"))
+                .andExpect(jsonPath("$.topic").doesNotExist())
+                .andExpect(jsonPath("$.hasToken").value(false))
+                .andExpect(jsonPath("$.quietStart").value("22:00"));
+        mvc.perform(put("/api/notifications/settings").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'topic':'mein-topic','token':'tk_geheim','defaultPriority':4}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasToken").value(true))
+                .andExpect(jsonPath("$.defaultPriority").value(4))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("tk_geheim"))));
+        mvc.perform(post("/api/notifications/test").header("Origin", "https://evil.example"))
+                .andExpect(status().isForbidden());
+    }
 }

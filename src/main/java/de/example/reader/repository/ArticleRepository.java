@@ -1,6 +1,7 @@
 package de.example.reader.repository;
 
 import de.example.reader.domain.Article;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -18,7 +19,9 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, Article
     @Query("select a from Article a left join fetch a.feed where a.id in :ids")
     List<Article> findAllWithFeed(@Param("ids") Collection<Long> ids);
 
-    @Query("select a.feed.id, count(a) from Article a where a.read = false and a.feed is not null group by a.feed.id")
+    @Query("""
+            select a.feed.id, count(a) from Article a
+            where a.read = false and a.hidden = false and a.feed is not null group by a.feed.id""")
     List<Object[]> countUnreadByFeed();
 
     @Query("select count(a) from Article a where a.starred = true")
@@ -63,6 +66,22 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, Article
     @Modifying
     @Query("update Article a set a.feedTitleSnapshot = :title where a.feed.id = :feedId")
     int updateFeedTitleSnapshot(@Param("feedId") Long feedId, @Param("title") String title);
+
+    @Modifying
+    @Query("update Article a set a.starred = true, a.starredAt = :now where a.id in :ids and a.starred = false")
+    int starByIds(@Param("ids") Collection<Long> ids, @Param("now") Instant now);
+
+    @Modifying
+    @Query("update Article a set a.hidden = true, a.hiddenByRuleId = :ruleId where a.id in :ids and a.hidden = false")
+    int hideByIds(@Param("ids") Collection<Long> ids, @Param("ruleId") Long ruleId);
+
+    /** Neueste Artikel für „Regel testen“ (FA-E.2.6). */
+    @Query("select a from Article a left join fetch a.feed order by a.publishedAt desc, a.id desc")
+    List<Article> findLatest(Limit limit);
+
+    /** Alle Artikel in Blöcken nach ID für „Auf vorhandene anwenden“ (FA-E.2.6). */
+    @Query("select a from Article a left join fetch a.feed where a.id > :after order by a.id")
+    List<Article> findBatchAfter(@Param("after") long after, Limit limit);
 
     @Query("select a.id from Article a where a.feed.id = :feedId")
     List<Long> findIdsByFeed(@Param("feedId") Long feedId);

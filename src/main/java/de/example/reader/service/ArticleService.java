@@ -59,7 +59,7 @@ public class ArticleService {
         }
         Cursor cursor = Cursor.decode(query.cursor());
         ArticleFilter filter = new ArticleFilter(query.feedId(), query.feedFolderId(), query.saveFolderId(),
-                query.starred(), query.unreadOnly(), sort.equals("oldest"),
+                query.starred(), query.unreadOnly(), sort.equals("oldest"), query.includeHidden(),
                 cursor == null ? null : cursor.key(), cursor == null ? null : cursor.id(), size + 1);
         List<ArticleRow> rows = new ArrayList<>(articles.findRows(filter));
         String next = null;

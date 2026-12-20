@@ -3,6 +3,10 @@ reader:
   fetch:
     scheduler-enabled: false
     timeout: 2s
+  notifications:
+    scheduler-enabled: false
+    retry-delay: 10ms
+    timeout: 2s
 
 spring:
   datasource:

@@ -20,6 +20,9 @@
             <span v-else>{{ article.title || '(ohne Titel)' }}</span>
           </div>
           <div class="text-caption text-grey-8 q-mt-xs">
+            <q-icon v-if="article.hidden" name="visibility_off" size="14px" class="q-mr-xs">
+              <q-tooltip>Von einer Regel ausgeblendet</q-tooltip>
+            </q-icon>
             <span>{{ article.feedTitle }}</span>
             <span v-if="article.author"> · {{ article.author }}</span>
             <span>

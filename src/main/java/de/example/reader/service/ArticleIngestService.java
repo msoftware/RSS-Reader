@@ -8,6 +8,8 @@ import de.example.reader.fetch.ParsedEntry;
 import de.example.reader.fetch.ParsedFeed;
 import de.example.reader.fetch.TextUtils;
 import de.example.reader.repository.ArticleRepository;
+import de.example.reader.rules.RuleOutcome;
+import de.example.reader.rules.RuleRunner;
 import de.example.reader.repository.FeedFolderRepository;
 import de.example.reader.repository.FeedRepository;
 import de.example.reader.search.IndexSyncService;
@@ -37,14 +39,16 @@ public class ArticleIngestService {
     private final ArticleRepository articles;
     private final IndexSyncService indexSync;
     private final SettingsService settings;
+    private final RuleRunner ruleRunner;
 
     public ArticleIngestService(FeedRepository feeds, FeedFolderRepository folders, ArticleRepository articles,
-                                IndexSyncService indexSync, SettingsService settings) {
+                                IndexSyncService indexSync, SettingsService settings, RuleRunner ruleRunner) {
         this.feeds = feeds;
         this.folders = folders;
         this.articles = articles;
         this.indexSync = indexSync;
         this.settings = settings;
+        this.ruleRunner = ruleRunner;
     }
 
     /** Legt ein neues Abo an und speichert die bereits abgerufenen Artikel (FA-1.3). */
@@ -61,7 +65,8 @@ public class ArticleIngestService {
         }
         feed.setPosition(feeds.maxPosition() + 1);
         feeds.save(feed);
-        applyParsed(feed, response, parsed, now, null);
+        // Keine Benachrichtigungen für die Artikel, die beim Abonnieren schon im Feed stehen
+        applyParsed(feed, response, parsed, now, null, false);
         return feed;
     }
 
@@ -83,7 +88,7 @@ public class ArticleIngestService {
         Instant skipBefore = feed.getLastSuccessAt() == null
                 ? null
                 : now.minus(Duration.ofDays(settings.get().retentionDays()));
-        int created = applyParsed(feed, response, parsed, now, skipBefore);
+        int created = applyParsed(feed, response, parsed, now, skipBefore, true);
         if (!Objects.equals(oldTitle, feed.getDisplayTitle())) {
             articles.updateFeedTitleSnapshot(feed.getId(), feed.getDisplayTitle());
             indexSync.reindexAfterCommit(articles.findIdsByFeed(feed.getId()));
@@ -113,7 +118,8 @@ public class ArticleIngestService {
         });
     }
 
-    private int applyParsed(Feed feed, FetchResponse response, ParsedFeed parsed, Instant now, Instant skipBefore) {
+    private int applyParsed(Feed feed, FetchResponse response, ParsedFeed parsed, Instant now, Instant skipBefore,
+                            boolean notify) {
         if (parsed.title() != null) {
             feed.setTitle(parsed.title());
         }
@@ -163,7 +169,10 @@ public class ArticleIngestService {
                 copyContent(article, entry);
             }
         }
+        // FA-E.2.4: Duplikaterkennung → Regeln → Speichern und Indizieren
+        Map<Article, RuleOutcome> outcomes = ruleRunner.beforeSave(toSave, now);
         articles.saveAll(toSave);
+        ruleRunner.afterSave(outcomes, now, notify);
         return toSave.size();
     }
 
@@ -174,6 +183,7 @@ public class ArticleIngestService {
         article.setContent(entry.content());
         article.setSummary(entry.summary());
         article.setImageUrl(entry.imageUrl());
+        article.setCategoryList(entry.categories());
     }
 
     private static void markSuccess(Feed feed, Instant now) {

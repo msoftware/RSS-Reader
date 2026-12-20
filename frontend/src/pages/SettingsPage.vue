@@ -103,6 +103,28 @@
         </q-card-section>
       </q-card>
 
+      <q-card flat bordered class="q-mb-md">
+        <q-card-section class="row items-center">
+          <div class="col">
+            <div class="text-subtitle1 text-weight-medium">Regeln</div>
+            <div class="text-caption text-grey-8">
+              Neue Artikel automatisch markieren, speichern, ausblenden oder melden.
+            </div>
+          </div>
+          <q-btn
+            outline
+            no-caps
+            color="primary"
+            icon="rule"
+            label="Regeln verwalten"
+            :to="{ name: 'rules' }"
+            data-test="open-rules"
+          />
+        </q-card-section>
+      </q-card>
+
+      <NotificationSettingsCard />
+
       <q-card flat bordered>
         <q-card-section>
           <div class="text-subtitle1 text-weight-medium q-mb-sm">Abos</div>
@@ -139,6 +161,7 @@ import { api } from '@/api/api';
 import type { Settings } from '@/api/types';
 import { useSettingsStore } from '@/stores/settings';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
+import NotificationSettingsCard from '@/components/NotificationSettingsCard.vue';
 import OpmlImportDialog from '@/components/OpmlImportDialog.vue';
 
 const $q = useQuasar();

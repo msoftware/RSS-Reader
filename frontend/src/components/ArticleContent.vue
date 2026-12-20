@@ -36,6 +36,15 @@
         @click.stop="actions.removeFromCurrentFolder(article.id)"
       />
       <q-btn
+        flat
+        dense
+        no-caps
+        icon="rule"
+        label="Regel erstellen"
+        data-test="create-rule"
+        @click.stop="actions.createRule(article)"
+      />
+      <q-btn
         v-if="article.link"
         flat
         dense

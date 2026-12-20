@@ -30,7 +30,7 @@ class ArticleServiceTest extends IntegrationTest {
     SubscriptionService subscriptionService;
 
     private ArticlePage list(Long feedId, Long folderId, boolean unreadOnly, String sort, String cursor, int size) {
-        return articleService.list(new ArticleQuery(feedId, folderId, null, false, unreadOnly, sort, cursor, size));
+        return articleService.list(new ArticleQuery(feedId, folderId, null, false, unreadOnly, false, sort, cursor, size));
     }
 
     @Test
@@ -130,7 +130,7 @@ class ArticleServiceTest extends IntegrationTest {
         articleService.star(older.getId(), true);
         articleService.markRead(List.of(older.getId(), newer.getId()), true);
 
-        ArticlePage starred = articleService.list(new ArticleQuery(null, null, null, true, true, "newest", null, 50));
+        ArticlePage starred = articleService.list(new ArticleQuery(null, null, null, true, true, false, "newest", null, 50));
         assertThat(starred.rows()).extracting(ArticleRow::id).containsExactly(older.getId(), newer.getId());
         assertThat(subscriptionService.counts().starred()).isEqualTo(2);
 
@@ -152,7 +152,7 @@ class ArticleServiceTest extends IntegrationTest {
         articleService.setSaveFolders(b.getId(), List.of(later.getId()));
 
         ArticlePage inLater = articleService.list(
-                new ArticleQuery(null, null, later.getId(), false, true, "newest", null, 50));
+                new ArticleQuery(null, null, later.getId(), false, true, false, "newest", null, 50));
         assertThat(inLater.rows()).extracting(ArticleRow::id).containsExactly(b.getId(), a.getId());
         assertThat(inLater.saveFolderIds().get(a.getId())).containsExactlyInAnyOrder(later.getId(), recipes.getId());
         assertThat(saveFolderService.articleCounts()).containsEntry(later.getId(), 2L)

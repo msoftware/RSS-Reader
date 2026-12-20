@@ -2,6 +2,7 @@ package de.example.reader.web;
 
 import de.example.reader.domain.Feed;
 import de.example.reader.domain.FeedFolder;
+import de.example.reader.rules.RuleService;
 import de.example.reader.service.FeedFolderService;
 import de.example.reader.service.SaveFolderService;
 import de.example.reader.service.SubscriptionService;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api")
@@ -27,22 +29,25 @@ public class SubscriptionController {
     private final SubscriptionService subscriptions;
     private final FeedFolderService feedFolders;
     private final SaveFolderService saveFolders;
+    private final RuleService rules;
 
     public SubscriptionController(SubscriptionService subscriptions, FeedFolderService feedFolders,
-                                  SaveFolderService saveFolders) {
+                                  SaveFolderService saveFolders, RuleService rules) {
         this.subscriptions = subscriptions;
         this.feedFolders = feedFolders;
         this.saveFolders = saveFolders;
+        this.rules = rules;
     }
 
     /** Baum für die Seitenleiste: Speicherordner, Feed-Ordner mit Abos, Abos ohne Ordner, Zähler. */
     @GetMapping("/subscriptions")
     public SubscriptionsDto subscriptions() {
         UnreadCounts counts = subscriptions.counts();
+        Set<Long> notify = rules.feedsWithNotify();
         Map<Long, List<FeedDto>> byFolder = new LinkedHashMap<>();
         List<FeedDto> withoutFolder = new ArrayList<>();
         for (Feed feed : subscriptions.feeds()) {
-            FeedDto dto = FeedDto.of(feed, counts.feeds().getOrDefault(feed.getId(), 0L));
+            FeedDto dto = FeedDto.of(feed, counts.feeds().getOrDefault(feed.getId(), 0L), notify.contains(feed.getId()));
             if (feed.getFolderId() == null) {
                 withoutFolder.add(dto);
             } else {

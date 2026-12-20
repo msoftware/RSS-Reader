@@ -38,6 +38,7 @@ function feed(id: number, folderId: number | null, unreadCount: number) {
     errorCount: 0,
     lastFetchedAt: null,
     lastSuccessAt: null,
+    notifyOnNew: false,
   };
 }
 
@@ -64,6 +65,7 @@ function item(id: number, feedId: number, read = false): ArticleListItem {
     publishedAt: '2026-06-01T10:00:00Z',
     read,
     starred: false,
+    hidden: false,
     saveFolderIds: [],
   };
 }
@@ -129,6 +131,33 @@ describe('Stores', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(apiMock.markRead).toHaveBeenCalledTimes(1);
     expect(apiMock.markRead).toHaveBeenCalledWith([100, 101], true);
+  });
+
+  it('ändert die Zähler nicht für ausgeblendete Artikel und fragt sie nur auf Wunsch ab', async () => {
+    const store = useArticlesStore();
+    const subs = useSubscriptionsStore();
+    apiMock.articles.mockResolvedValue({
+      items: [{ ...item(100, 1), hidden: true }, item(101, 1)],
+      nextCursor: null,
+    });
+    await store.loadView(
+      { kind: 'all' },
+      { unreadOnly: true, sort: 'newest', includeHidden: true },
+    );
+    expect(apiMock.articles).toHaveBeenLastCalledWith(
+      expect.objectContaining({ includeHidden: true }),
+    );
+
+    store.markRead(100);
+    expect(store.find(100)?.read).toBe(true);
+    expect(subs.totalUnread).toBe(5);
+    store.markRead(101);
+    expect(subs.totalUnread).toBe(4);
+
+    await store.loadView({ kind: 'all' }, { unreadOnly: true, sort: 'newest' });
+    expect(apiMock.articles).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ includeHidden: expect.anything() }),
+    );
   });
 
   it('nimmt als ungelesen markierte Artikel vom automatischen Markieren aus', async () => {

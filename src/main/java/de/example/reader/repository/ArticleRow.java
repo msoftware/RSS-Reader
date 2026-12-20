@@ -15,5 +15,6 @@ public record ArticleRow(
         Instant publishedAt,
         boolean read,
         boolean starred,
+        boolean hidden,
         Instant sortKey) {
 }

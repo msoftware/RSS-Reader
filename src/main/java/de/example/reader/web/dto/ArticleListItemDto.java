@@ -18,10 +18,11 @@ public record ArticleListItemDto(
         Instant publishedAt,
         boolean read,
         boolean starred,
+        boolean hidden,
         List<Long> saveFolderIds) {
 
     public static ArticleListItemDto of(ArticleRow row, List<Long> saveFolderIds) {
         return new ArticleListItemDto(row.id(), row.feedId(), row.feedTitle(), row.title(), row.link(), row.author(),
-                row.summary(), row.imageUrl(), row.publishedAt(), row.read(), row.starred(), saveFolderIds);
+                row.summary(), row.imageUrl(), row.publishedAt(), row.read(), row.starred(), row.hidden(), saveFolderIds);
     }
 }

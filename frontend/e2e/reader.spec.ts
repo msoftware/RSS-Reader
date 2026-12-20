@@ -177,3 +177,56 @@ test('OPML-Import mit Bericht', async ({ page }) => {
   await expect(page.locator('.nav-tree').getByText('Import-Ordner')).toBeVisible();
   await expect.poll(async () => (await feeds(page)).length).toBe(4);
 });
+
+test('Regel anlegen, testen und auf vorhandene Artikel anwenden', async ({ page }) => {
+  const tech = (await feeds(page)).find((f) => f.title === 'Technik-Blog');
+  expect(tech).toBeDefined();
+  const visible = async (includeHidden: boolean) => {
+    const response = await page.request.get(
+      `/api/articles?feedId=${tech!.id}&size=200${includeHidden ? '&includeHidden=true' : ''}`,
+    );
+    const data = (await response.json()) as { items: { summary: string | null }[] };
+    return data.items.filter((a) => a.summary?.includes('Quantencomputer')).length;
+  };
+  expect(await visible(false)).toBe(1);
+
+  await page.goto('/settings');
+  await page.getByTestId('open-rules').click();
+  await expect(page).toHaveURL(/\/rules$/);
+  await expect(page.getByTestId('rules-empty')).toBeVisible();
+
+  await page.getByTestId('rule-new').click();
+  const editor = page.getByTestId('rule-editor');
+  await page.getByTestId('rule-name').fill('Quanten ausblenden');
+  await page.getByTestId('rule-condition-field').click();
+  await page.getByRole('option', { name: 'Inhalt' }).click();
+  await page.getByTestId('rule-condition-value').fill('QUANTENCOMPUTER');
+  await page.getByTestId('rule-action-type').click();
+  await page.getByRole('option', { name: 'Ausblenden' }).click();
+  await page.getByTestId('rule-test').click();
+  await expect(page.getByTestId('rule-test-result')).toContainText('Trifft 1 von');
+  await page.getByTestId('rule-save').click();
+  await expect(editor).toBeHidden();
+  await expect(page.getByTestId('rule-item')).toHaveCount(1);
+  await expect(page.getByTestId('rule-item')).toContainText('Inhalt enthält „QUANTENCOMPUTER“');
+
+  await page.getByTestId('rule-menu').click();
+  await page.getByTestId('rule-apply').click();
+  await page.getByRole('button', { name: 'Auf 1 Artikel anwenden' }).click();
+  await expect(page.getByText('Auf 1 Artikel angewendet.')).toBeVisible();
+
+  // Ausgeblendete Artikel erscheinen nur mit „Ausgeblendete zeigen“
+  expect(await visible(false)).toBe(0);
+  expect(await visible(true)).toBe(1);
+  await page.goto(`/feed/${tech!.id}`);
+  await page.getByTestId('toggle-hidden').click();
+  await expect(page).toHaveURL(/hidden=1/);
+
+  // Benachrichtigung je Abo über das Kontextmenü
+  await page.locator('.nav-tree').getByText('Technik-Blog').click({ button: 'right' });
+  await page.getByTestId('feed-notify').click();
+  await expect(page.getByText('Benachrichtigung für „Technik-Blog“ eingeschaltet')).toBeVisible();
+  await page.goto('/rules');
+  await expect(page.getByTestId('rule-item')).toHaveCount(2);
+  await expect(page.getByTestId('rule-item').nth(1)).toContainText('Neue Artikel: Technik-Blog');
+});

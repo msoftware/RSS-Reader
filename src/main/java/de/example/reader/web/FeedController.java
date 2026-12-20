@@ -1,6 +1,7 @@
 package de.example.reader.web;
 
 import de.example.reader.domain.Feed;
+import de.example.reader.rules.RuleService;
 import de.example.reader.service.FeedRefreshService;
 import de.example.reader.service.FeedService;
 import de.example.reader.service.RefreshOutcome;
@@ -31,11 +32,14 @@ public class FeedController {
     private final FeedService feeds;
     private final FeedRefreshService refresh;
     private final SubscriptionService subscriptions;
+    private final RuleService rules;
 
-    public FeedController(FeedService feeds, FeedRefreshService refresh, SubscriptionService subscriptions) {
+    public FeedController(FeedService feeds, FeedRefreshService refresh, SubscriptionService subscriptions,
+                          RuleService rules) {
         this.feeds = feeds;
         this.refresh = refresh;
         this.subscriptions = subscriptions;
+        this.rules = rules;
     }
 
     /** Abo anlegen (FA-1.1 bis FA-1.3). Bei mehreren gefundenen Feeds: 409 mit {@code candidates}. */
@@ -81,7 +85,21 @@ public class FeedController {
         feeds.reorder(request.ids());
     }
 
+    /** „Bei neuen Artikeln benachrichtigen“ ein- und ausschalten (FA-E.3.7). */
+    @PutMapping("/{id}/notify")
+    public FeedDto enableNotify(@PathVariable Long id) {
+        rules.setFeedNotify(id, true);
+        return toDto(feeds.get(id));
+    }
+
+    @DeleteMapping("/{id}/notify")
+    public FeedDto disableNotify(@PathVariable Long id) {
+        rules.setFeedNotify(id, false);
+        return toDto(feeds.get(id));
+    }
+
     private FeedDto toDto(Feed feed) {
-        return FeedDto.of(feed, subscriptions.counts().feeds().getOrDefault(feed.getId(), 0L));
+        return FeedDto.of(feed, subscriptions.counts().feeds().getOrDefault(feed.getId(), 0L),
+                rules.feedsWithNotify().contains(feed.getId()));
     }
 }

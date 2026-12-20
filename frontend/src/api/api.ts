@@ -5,8 +5,14 @@ import type {
   Counts,
   Feed,
   FeedFolder,
+  NotificationSettings,
+  NotificationSettingsUpdate,
+  NotificationTestResult,
   OpmlImportReport,
   RefreshResult,
+  Rule,
+  RuleDraft,
+  RuleTestResult,
   SaveFolder,
   SearchResult,
   Settings,
@@ -20,6 +26,7 @@ export interface ArticleListParams {
   saveFolderId?: number;
   starred?: boolean;
   unreadOnly?: boolean;
+  includeHidden?: boolean;
   sort?: SortOrder;
   cursor?: string | null;
   size?: number;
@@ -48,6 +55,11 @@ export const api = {
   refreshFeed: (id: number) => http.post<RefreshResult>(`/feeds/${id}/refresh`).then((r) => r.data),
   refreshAll: () => http.post('/feeds/refresh').then(() => undefined),
   reorderFeeds: (ids: number[]) => http.put('/feeds/order', { ids }).then(() => undefined),
+  setFeedNotify: (id: number, enabled: boolean) =>
+    (enabled
+      ? http.put<Feed>(`/feeds/${id}/notify`)
+      : http.delete<Feed>(`/feeds/${id}/notify`)
+    ).then((r) => r.data),
 
   createFeedFolder: (name: string) =>
     http.post<FeedFolder>('/feed-folders', { name }).then((r) => r.data),
@@ -95,6 +107,26 @@ export const api = {
   settings: () => http.get<Settings>('/settings').then((r) => r.data),
   updateSettings: (changes: Partial<Settings>) =>
     http.put<Settings>('/settings', changes).then((r) => r.data),
+
+  rules: () => http.get<Rule[]>('/rules').then((r) => r.data),
+  createRule: (draft: RuleDraft) => http.post<Rule>('/rules', draft).then((r) => r.data),
+  updateRule: (id: number, changes: Partial<RuleDraft>) =>
+    http.patch<Rule>(`/rules/${id}`, changes).then((r) => r.data),
+  deleteRule: (id: number) => http.delete(`/rules/${id}`).then(() => undefined),
+  reorderRules: (ids: number[]) => http.put('/rules/order', { ids }).then(() => undefined),
+  testRule: (draft: RuleDraft) =>
+    http.post<RuleTestResult>('/rules/test', draft).then((r) => r.data),
+  applyRule: (id: number, dryRun: boolean) =>
+    http
+      .post<{ updated: number }>(`/rules/${id}/apply`, null, { params: { dryRun } })
+      .then((r) => r.data.updated),
+
+  notificationSettings: () =>
+    http.get<NotificationSettings>('/notifications/settings').then((r) => r.data),
+  updateNotificationSettings: (update: NotificationSettingsUpdate) =>
+    http.put<NotificationSettings>('/notifications/settings', update).then((r) => r.data),
+  testNotification: () =>
+    http.post<NotificationTestResult>('/notifications/test').then((r) => r.data),
 };
 
 /** Sendet IDs beim Verlassen der Seite per sendBeacon (FA-4.4). */

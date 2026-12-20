@@ -48,6 +48,7 @@ class FeedParserTest {
         ParsedEntry haus = feed.entries().get(0);
         assertThat(haus.guid()).isEqualTo("blog-1");
         assertThat(haus.author()).isEqualTo("Max Muster");
+        assertThat(haus.categories()).containsExactly("Bauen", "3D-Druck");
         assertThat(haus.publishedAt()).isEqualTo(Instant.parse("2026-12-01T10:00:00Z"));
         assertThat(haus.content()).contains("<b>Häuser</b>").contains("https://blog.example.org/img/haus.jpg");
         assertThat(haus.summary()).isEqualTo("Ganze Häuser entstehen im Drucker. Die Bauindustrie staunt.");

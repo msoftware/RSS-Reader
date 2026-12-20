@@ -1,12 +1,17 @@
 import { computed } from 'vue';
 import { useQuasar } from 'quasar';
 import { useArticlesStore } from '@/stores/articles';
+import { useRouter } from 'vue-router';
+import type { ArticleListItem, Rule } from '@/api/types';
+import RuleEditorDialog from '@/components/RuleEditorDialog.vue';
 import SaveToDialog from '@/components/SaveToDialog.vue';
+import { draftFromArticle, titleWords } from '@/utils/rules';
 
 /** Aktionen an einem Artikel, die Dialoge oder Meldungen brauchen. */
 export function useArticleActions() {
   const $q = useQuasar();
   const articles = useArticlesStore();
+  const router = useRouter();
 
   function openSaveDialog(articleId: number) {
     $q.dialog({ component: SaveToDialog, componentProps: { articleId } });
@@ -26,6 +31,30 @@ export function useArticleActions() {
     } catch (error) {
       $q.notify({ type: 'negative', message: (error as Error).message });
     }
+  }
+
+  /** „Regel erstellen“ aus einem Artikel heraus (FA-E.2.7). */
+  function createRule(article: ArticleListItem) {
+    $q.dialog({
+      component: RuleEditorDialog,
+      componentProps: {
+        initial: draftFromArticle(article),
+        suggestions: titleWords(article.title),
+      },
+    }).onOk((rule: Rule) => {
+      $q.notify({
+        type: 'positive',
+        message: `Regel „${rule.name}“ angelegt`,
+        actions: [
+          {
+            label: 'Regeln',
+            color: 'white',
+            noCaps: true,
+            handler: () => void router.push({ name: 'rules' }),
+          },
+        ],
+      });
+    });
   }
 
   function openOriginal(link: string | null) {
@@ -59,6 +88,7 @@ export function useArticleActions() {
 
   return {
     openSaveDialog,
+    createRule,
     openOriginal,
     markAllRead,
     currentSaveFolderId,

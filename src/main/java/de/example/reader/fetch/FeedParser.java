@@ -6,6 +6,7 @@ import com.rometools.modules.mediarss.types.MediaContent;
 import com.rometools.modules.mediarss.types.MediaGroup;
 import com.rometools.modules.mediarss.types.Metadata;
 import com.rometools.modules.mediarss.types.Thumbnail;
+import com.rometools.rome.feed.synd.SyndCategory;
 import com.rometools.rome.feed.synd.SyndContent;
 import com.rometools.rome.feed.synd.SyndEnclosure;
 import com.rometools.rome.feed.synd.SyndEntry;
@@ -140,7 +141,19 @@ public class FeedParser {
                 content,
                 summary == null || summary.isEmpty() ? null : summary,
                 imageUrl != null && imageUrl.length() <= 2048 ? imageUrl : null,
-                published);
+                published,
+                categories(entry));
+    }
+
+    private static List<String> categories(SyndEntry entry) {
+        List<String> result = new ArrayList<>();
+        for (SyndCategory category : entry.getCategories()) {
+            String name = TextUtils.blankToNull(category.getName());
+            if (name != null && !result.contains(name.strip())) {
+                result.add(name.strip());
+            }
+        }
+        return result;
     }
 
     private static String rawContent(SyndEntry entry) {

@@ -76,8 +76,10 @@ public abstract class IntegrationTest {
     @BeforeEach
     protected void cleanDatabase() {
         ROUTES.clear();
+        jdbc.execute("delete from notification_log");
         jdbc.execute("delete from saved_article");
         jdbc.execute("delete from article");
+        jdbc.execute("delete from rule");
         jdbc.execute("delete from feed");
         jdbc.execute("delete from feed_folder");
         jdbc.execute("delete from save_folder");

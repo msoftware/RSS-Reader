@@ -38,6 +38,20 @@
         <q-item v-close-popup clickable @click="emit('refresh', feed)">
           <q-item-section>Abrufen</q-item-section>
         </q-item>
+        <q-item
+          v-close-popup
+          clickable
+          data-test="feed-notify"
+          @click="emit('toggle-notify', feed)"
+        >
+          <q-item-section>Bei neuen Artikeln benachrichtigen</q-item-section>
+          <q-item-section side>
+            <q-icon
+              :name="feed.notifyOnNew ? 'check_box' : 'check_box_outline_blank'"
+              size="18px"
+            />
+          </q-item-section>
+        </q-item>
         <q-separator />
         <q-item v-close-popup clickable @click="emit('remove', feed)">
           <q-item-section class="text-negative">Abbestellen</q-item-section>
@@ -56,6 +70,7 @@ const emit = defineEmits<{
   rename: [feed: Feed];
   move: [feed: Feed];
   refresh: [feed: Feed];
+  'toggle-notify': [feed: Feed];
   remove: [feed: Feed];
 }>();
 </script>

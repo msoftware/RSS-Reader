@@ -64,6 +64,20 @@
         style="min-width: 150px"
         @update:model-value="setSort"
       />
+      <q-btn
+        v-if="view && view.kind !== 'search' && view.kind !== 'starred' && view.kind !== 'saved'"
+        flat
+        dense
+        round
+        :icon="showHidden ? 'visibility' : 'visibility_off'"
+        :color="showHidden ? 'primary' : undefined"
+        :aria-pressed="showHidden"
+        aria-label="Ausgeblendete zeigen"
+        data-test="toggle-hidden"
+        @click="toggleHidden"
+      >
+        <q-tooltip>{{ showHidden ? 'Ausgeblendete verbergen' : 'Ausgeblendete zeigen' }}</q-tooltip>
+      </q-btn>
     </div>
     <q-separator />
     <ArticleList :compact="compact" @add-feed="emit('add-feed')" />
@@ -201,6 +215,15 @@ function setSort(sortOrder: SortOrder) {
   });
 }
 
+/** Von Regeln ausgeblendete Artikel zeigen (FA-E.2.3), als Teil der URL */
+const showHidden = computed(() => route.query.hidden === '1');
+
+function toggleHidden() {
+  void router.replace({
+    query: { ...route.query, hidden: showHidden.value ? undefined : '1' },
+  });
+}
+
 function pageStyle(offset: number, height: number) {
   return { height: `${height - offset}px` };
 }
@@ -212,8 +235,9 @@ watch(
     () => settings.settings.unreadOnly,
     () => settings.settings.sortOrder,
     () => settings.loaded,
+    showHidden,
   ],
-  ([newView, unreadOnly, sort, loaded], old) => {
+  ([newView, unreadOnly, sort, loaded, includeHidden], old) => {
     if (!newView || !loaded) {
       return;
     }
@@ -223,11 +247,12 @@ watch(
       JSON.stringify(oldView) === JSON.stringify(newView) &&
       old[1] === unreadOnly &&
       old[2] === sort &&
-      old[3] === loaded
+      old[3] === loaded &&
+      old[4] === includeHidden
     ) {
       return;
     }
-    void articles.loadView(newView, { unreadOnly, sort });
+    void articles.loadView(newView, { unreadOnly, sort, includeHidden });
   },
   { immediate: true },
 );

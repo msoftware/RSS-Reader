@@ -17,11 +17,13 @@ public record FeedDto(
         String lastError,
         int errorCount,
         Instant lastFetchedAt,
-        Instant lastSuccessAt) {
+        Instant lastSuccessAt,
+        boolean notifyOnNew) {
 
-    public static FeedDto of(Feed feed, long unreadCount) {
+    public static FeedDto of(Feed feed, long unreadCount, boolean notifyOnNew) {
         return new FeedDto(feed.getId(), feed.getDisplayTitle(), feed.getCustomTitle(), feed.getFeedUrl(),
                 feed.getSiteUrl(), feed.getFaviconUrl(), feed.getFolderId(), feed.getPosition(), unreadCount,
-                feed.getLastError(), feed.getErrorCount(), feed.getLastFetchedAt(), feed.getLastSuccessAt());
+                feed.getLastError(), feed.getErrorCount(), feed.getLastFetchedAt(), feed.getLastSuccessAt(),
+                notifyOnNew);
     }
 }

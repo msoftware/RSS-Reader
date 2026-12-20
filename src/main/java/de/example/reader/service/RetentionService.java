@@ -1,6 +1,7 @@
 package de.example.reader.service;
 
 import de.example.reader.repository.ArticleRepository;
+import de.example.reader.repository.NotificationLogRepository;
 import de.example.reader.search.IndexSyncService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,14 +25,17 @@ public class RetentionService {
     private static final Logger log = LoggerFactory.getLogger(RetentionService.class);
 
     private final ArticleRepository articles;
+    private final NotificationLogRepository notificationLogs;
     private final SettingsService settings;
     private final IndexSyncService indexSync;
     private final Clock clock;
     private final int keepPerFeed;
 
-    public RetentionService(ArticleRepository articles, SettingsService settings, IndexSyncService indexSync, Clock clock,
+    public RetentionService(ArticleRepository articles, NotificationLogRepository notificationLogs,
+                            SettingsService settings, IndexSyncService indexSync, Clock clock,
                             @Value("${reader.retention.keep-per-feed:200}") int keepPerFeed) {
         this.articles = articles;
+        this.notificationLogs = notificationLogs;
         this.settings = settings;
         this.indexSync = indexSync;
         this.clock = clock;
@@ -39,6 +43,7 @@ public class RetentionService {
     }
 
     @Scheduled(cron = "${reader.retention.cron:0 30 3 * * *}")
+    @Transactional
     public void scheduledCleanup() {
         int deleted = cleanup();
         log.info("Aufbewahrung: {} alte gelesene Artikel gelöscht", deleted);
@@ -53,6 +58,8 @@ public class RetentionService {
     @Transactional
     public int cleanup(int keep) {
         Instant cutoff = clock.instant().minus(Duration.ofDays(settings.get().retentionDays()));
+        // Benachrichtigungs-Log: 30 Tage reichen für Drosselung und Fehlersuche
+        notificationLogs.deleteOlderThan(clock.instant().minus(Duration.ofDays(30)));
         List<Long> ids = articles.findExpiredIds(cutoff, keep);
         int deleted = 0;
         for (int i = 0; i < ids.size(); i += 1000) {

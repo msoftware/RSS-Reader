@@ -1,0 +1,111 @@
+package de.example.reader.rules;
+
+import com.google.re2j.Pattern;
+import com.google.re2j.PatternSyntaxException;
+import de.example.reader.domain.ConditionField;
+import de.example.reader.domain.ConditionOperator;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+
+/**
+ * Eine geprüfte, ausführbare Bedingung. Vergleiche ignorieren Groß- und Kleinschreibung (FA-E.2.2),
+ * reguläre Ausdrücke laufen mit RE2/J in linearer Zeit (FA-E.2.5).
+ */
+public final class CompiledCondition {
+
+    public static final int MAX_VALUE_LENGTH = 500;
+    public static final int MAX_DAYS = 3650;
+
+    private final ConditionField field;
+    private final ConditionOperator operator;
+    private final String needle;
+    private final Pattern pattern;
+    private final Duration age;
+
+    private CompiledCondition(ConditionField field, ConditionOperator operator, String needle, Pattern pattern,
+                              Duration age) {
+        this.field = field;
+        this.operator = operator;
+        this.needle = needle;
+        this.pattern = pattern;
+        this.age = age;
+    }
+
+    /**
+     * Prüft und übersetzt eine Bedingung.
+     *
+     * @throws IllegalArgumentException mit einer Meldung für den Nutzer, wenn die Bedingung ungültig ist
+     */
+    public static CompiledCondition compile(ConditionField field, ConditionOperator operator, String value) {
+        if (field == null || operator == null) {
+            throw new IllegalArgumentException("Jede Bedingung braucht ein Feld und einen Operator.");
+        }
+        if (!field.operators().contains(operator)) {
+            throw new IllegalArgumentException("Der Operator " + operator + " passt nicht zum Feld " + field + ".");
+        }
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Jede Bedingung braucht einen Wert.");
+        }
+        if (value.length() > MAX_VALUE_LENGTH) {
+            throw new IllegalArgumentException("Ein Wert darf höchstens " + MAX_VALUE_LENGTH + " Zeichen lang sein.");
+        }
+        return switch (operator) {
+            case REGEX -> {
+                try {
+                    yield new CompiledCondition(field, operator, null,
+                            Pattern.compile(value, Pattern.CASE_INSENSITIVE), null);
+                } catch (PatternSyntaxException e) {
+                    throw new IllegalArgumentException("Ungültiger regulärer Ausdruck: " + e.getDescription());
+                }
+            }
+            case OLDER_THAN_DAYS -> {
+                int days;
+                try {
+                    days = Integer.parseInt(value.strip());
+                } catch (NumberFormatException e) {
+                    days = -1;
+                }
+                if (days < 1 || days > MAX_DAYS) {
+                    throw new IllegalArgumentException("Bitte eine Anzahl Tage von 1 bis " + MAX_DAYS + " angeben.");
+                }
+                yield new CompiledCondition(field, operator, null, null, Duration.ofDays(days));
+            }
+            default -> new CompiledCondition(field, operator, normalize(value), null, null);
+        };
+    }
+
+    public boolean test(RuleSubject subject, Instant now) {
+        if (field == ConditionField.PUBLISHED) {
+            return subject.publishedAt() != null && subject.publishedAt().isBefore(now.minus(age));
+        }
+        if (field == ConditionField.CATEGORY) {
+            for (String category : subject.categories()) {
+                if (matchesText(category)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return matchesText(subject.text(field));
+    }
+
+    private boolean matchesText(String text) {
+        if (text == null) {
+            return operator == ConditionOperator.NOT_CONTAINS;
+        }
+        return switch (operator) {
+            case CONTAINS -> normalize(text).contains(needle);
+            case NOT_CONTAINS -> !normalize(text).contains(needle);
+            case STARTS_WITH -> normalize(text).startsWith(needle);
+            case EQUALS -> normalize(text).equals(needle);
+            case REGEX -> pattern.matcher(text).find();
+            case OLDER_THAN_DAYS -> false;
+        };
+    }
+
+    private static String normalize(String text) {
+        return text.strip().toLowerCase(Locale.ROOT);
+    }
+}
