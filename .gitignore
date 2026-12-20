@@ -1,0 +1,22 @@
+# Build
+target/
+/src/main/resources/static/
+
+# Laufzeitdaten (Datenbank, Suchindex)
+/data/
+/data-perf/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.quasar/
+frontend/node/
+frontend/test-results/
+frontend/playwright-report/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

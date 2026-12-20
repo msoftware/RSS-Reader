@@ -1,0 +1,64 @@
+package de.example.reader.service;
+
+import de.example.reader.repository.ArticleRepository;
+import de.example.reader.search.IndexSyncService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Löscht täglich gelesene Artikel, die älter als {@code retentionDays} sind (Abschnitt 3).
+ * Artikel mit Stern oder in einem Speicherordner bleiben immer erhalten.
+ */
+@Service
+public class RetentionService {
+
+    private static final Logger log = LoggerFactory.getLogger(RetentionService.class);
+
+    private final ArticleRepository articles;
+    private final SettingsService settings;
+    private final IndexSyncService indexSync;
+    private final Clock clock;
+    private final int keepPerFeed;
+
+    public RetentionService(ArticleRepository articles, SettingsService settings, IndexSyncService indexSync, Clock clock,
+                            @Value("${reader.retention.keep-per-feed:200}") int keepPerFeed) {
+        this.articles = articles;
+        this.settings = settings;
+        this.indexSync = indexSync;
+        this.clock = clock;
+        this.keepPerFeed = keepPerFeed;
+    }
+
+    @Scheduled(cron = "${reader.retention.cron:0 30 3 * * *}")
+    public void scheduledCleanup() {
+        int deleted = cleanup();
+        log.info("Aufbewahrung: {} alte gelesene Artikel gelöscht", deleted);
+    }
+
+    @Transactional
+    public int cleanup() {
+        return cleanup(keepPerFeed);
+    }
+
+    /** Wie {@link #cleanup()}, aber mit eigener Anzahl der je Abo behaltenen Artikel. */
+    @Transactional
+    public int cleanup(int keep) {
+        Instant cutoff = clock.instant().minus(Duration.ofDays(settings.get().retentionDays()));
+        List<Long> ids = articles.findExpiredIds(cutoff, keep);
+        int deleted = 0;
+        for (int i = 0; i < ids.size(); i += 1000) {
+            deleted += articles.deleteByIds(ids.subList(i, Math.min(ids.size(), i + 1000)));
+        }
+        indexSync.purge(ids);
+        return deleted;
+    }
+}

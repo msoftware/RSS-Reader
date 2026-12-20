@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Ohne GUID</title>
+    <link>https://noguid.example.org/</link>
+    <description>Einträge ohne guid</description>
+    <item>
+      <title>Mit Link</title>
+      <link>https://noguid.example.org/mit-link</link>
+      <pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate>
+      <description>Hat nur einen Link</description>
+    </item>
+    <item>
+      <title>Ganz ohne</title>
+      <pubDate>Tue, 01 Dec 2026 11:00:00 GMT</pubDate>
+      <description>Weder guid noch Link</description>
+    </item>
+  </channel>
+</rss>

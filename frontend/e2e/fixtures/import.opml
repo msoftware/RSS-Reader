@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>E2E-Import</title></head>
+  <body>
+    <outline text="Import-Ordner" title="Import-Ordner">
+      <outline type="rss" text="Import A" title="Import A" xmlUrl="http://127.0.0.1:18181/opml-a.xml"/>
+      <outline type="rss" text="Import B" title="Import B" xmlUrl="http://127.0.0.1:18181/opml-b.xml"/>
+    </outline>
+    <outline type="rss" text="Technik-Blog" xmlUrl="http://127.0.0.1:18181/tech.xml"/>
+  </body>
+</opml>

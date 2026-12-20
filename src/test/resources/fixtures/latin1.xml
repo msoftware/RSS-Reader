@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<rss version="2.0">
+  <channel>
+    <title>Grüße aus Köln</title>
+    <link>https://latin.example.org/</link>
+    <description>Kodierung ISO-8859-1</description>
+    <item>
+      <title>Schöne Überraschung für Bäcker</title>
+      <link>https://latin.example.org/1</link>
+      <guid>latin-1</guid>
+      <pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate>
+      <description>Straße, Größe, Übermut</description>
+    </item>
+  </channel>
+</rss>

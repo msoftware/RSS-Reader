@@ -1,0 +1,86 @@
+package de.example.reader.repository;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.TypedQuery;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+class ArticleListRepositoryImpl implements ArticleListRepository {
+
+    @PersistenceContext
+    private EntityManager em;
+
+    @Override
+    public List<ArticleRow> findRows(ArticleFilter filter) {
+        String sortExpr = filter.saveFolderId() != null ? "s.savedAt"
+                : filter.starred() ? "a.starredAt" : "a.publishedAt";
+        StringBuilder jpql = new StringBuilder("""
+                select new de.example.reader.repository.ArticleRow(a.id, f.id,
+                coalesce(f.customTitle, f.title, a.feedTitleSnapshot, f.feedUrl),
+                a.title, a.link, a.author, a.summary, a.imageUrl, a.publishedAt, a.read, a.starred, """)
+                .append(sortExpr)
+                .append(") from Article a left join a.feed f");
+        Map<String, Object> params = new HashMap<>();
+        if (filter.saveFolderId() != null) {
+            jpql.append(" join SavedArticle s on s.article = a and s.saveFolder.id = :saveFolderId");
+            params.put("saveFolderId", filter.saveFolderId());
+        }
+        jpql.append(" where 1 = 1");
+        if (filter.feedId() != null) {
+            jpql.append(" and f.id = :feedId");
+            params.put("feedId", filter.feedId());
+        }
+        if (filter.feedFolderId() != null) {
+            jpql.append(" and f.folder.id = :feedFolderId");
+            params.put("feedFolderId", filter.feedFolderId());
+        }
+        if (filter.starred()) {
+            jpql.append(" and a.starred = true");
+        }
+        if (!filter.isCollectionView()) {
+            // „Alle Artikel“, Feed-Ordner und Abos zeigen nur Artikel abonnierter Feeds
+            jpql.append(" and a.feed is not null");
+            if (filter.unreadOnly()) {
+                jpql.append(" and a.read = false");
+            }
+        }
+        String cmp = filter.oldestFirst() ? ">" : "<";
+        if (filter.cursorKey() != null && filter.cursorId() != null) {
+            jpql.append(" and (").append(sortExpr).append(' ').append(cmp).append(" :cursorKey or (")
+                    .append(sortExpr).append(" = :cursorKey and a.id ").append(cmp).append(" :cursorId))");
+            params.put("cursorKey", filter.cursorKey());
+            params.put("cursorId", filter.cursorId());
+        }
+        String dir = filter.oldestFirst() ? "asc" : "desc";
+        jpql.append(" order by ").append(sortExpr).append(' ').append(dir).append(", a.id ").append(dir);
+
+        TypedQuery<ArticleRow> query = em.createQuery(jpql.toString(), ArticleRow.class);
+        params.forEach(query::setParameter);
+        query.setMaxResults(filter.limit());
+        return query.getResultList();
+    }
+
+    @Override
+    public List<Long> findUnreadIds(Long feedId, Long feedFolderId, Instant before) {
+        StringBuilder jpql = new StringBuilder(
+                "select a.id from Article a where a.read = false and a.feed is not null and a.fetchedAt <= :before");
+        if (feedId != null) {
+            jpql.append(" and a.feed.id = :feedId");
+        }
+        if (feedFolderId != null) {
+            jpql.append(" and a.feed.folder.id = :feedFolderId");
+        }
+        TypedQuery<Long> query = em.createQuery(jpql.toString(), Long.class).setParameter("before", before);
+        if (feedId != null) {
+            query.setParameter("feedId", feedId);
+        }
+        if (feedFolderId != null) {
+            query.setParameter("feedFolderId", feedFolderId);
+        }
+        return query.getResultList();
+    }
+}

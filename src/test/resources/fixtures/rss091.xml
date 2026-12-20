@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="0.91">
+  <channel>
+    <title>Alte Nachrichten</title>
+    <link>https://old.example.org/</link>
+    <description>Ein Feed im Format RSS 0.91</description>
+    <language>de</language>
+    <item>
+      <title>Erster Eintrag</title>
+      <link>https://old.example.org/1</link>
+      <description>Text des ersten Eintrags</description>
+    </item>
+    <item>
+      <title>Zweiter Eintrag</title>
+      <link>https://old.example.org/2</link>
+      <description>Text des zweiten Eintrags</description>
+    </item>
+  </channel>
+</rss>

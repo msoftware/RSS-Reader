@@ -1,0 +1,9 @@
+# Profil für die Performance-Messung: legt Testdaten an (PerfDataSeeder) und ruft keine Feeds ab.
+reader:
+  data-dir: ./data-perf
+  fetch:
+    scheduler-enabled: false
+  perf:
+    feeds: 200
+    articles: 100000
+    folders: 10

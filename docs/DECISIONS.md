@@ -1,0 +1,183 @@
+# Entscheidungen
+
+Das Anforderungsdokument lässt einige Punkte offen. Hier steht, wie sie entschieden wurden und warum.
+
+## Projekt und Build
+
+**Quasar-Projekt von Hand angelegt.** `npm init quasar` fragt interaktiv. Das Projekt unter `frontend/`
+folgt der Vorlage `create-quasar` für `@quasar/app-vite` v3 mit TypeScript (Composition API, Pinia,
+ESLint, Prettier). Pfad-Alias `@` zeigt auf `frontend/src`.
+
+**Frontend im JAR.** Der Build kopiert `frontend/dist/spa` nach `src/main/resources/static` (in
+`.gitignore`), `mvn clean` entfernt die Kopie. `-Dskip.frontend=true` überspringt den Frontend-Build für
+schnelle Backend-Läufe.
+
+**Node-Version im Maven-Build.** Das `frontend-maven-plugin` installiert Node 24.24.0 lokal, weil
+einige Abhängigkeiten (jsdom) mindestens 24.15 verlangen.
+
+**Spring Boot 4.2 mit Jackson 3.** Die Test-Annotationen liegen in Boot 4 in eigenen Modulen
+(`spring-boot-webmvc-test`, `spring-boot-data-jpa-test`). Die H2-Konsole kommt aus
+`spring-boot-h2console` und ist nur im Profil `dev` aktiv.
+
+**Abdeckung.** JaCoCo prüft im `verify` die Zeilenabdeckung des Pakets `de.example.reader.service`
+(mindestens 80 %, derzeit rund 98 %).
+
+## Datenmodell
+
+**IDs aus Sequenzen mit Schrittweite 50** (Hibernate `pooled`), damit Batch-Inserts beim Abruf nicht für
+jede Zeile die Sequenz abfragen.
+
+**Spaltennamen `setting_key`/`setting_value`.** `KEY` und `VALUE` sind in H2 reservierte Wörter.
+
+**`feed_title_snapshot` am Artikel.** Wird ein Abo gelöscht, bleiben Artikel mit Stern oder in einem
+Speicherordner erhalten (`feed_id` wird `null`). Damit sie weiter einen Quellnamen zeigen, speichert
+jeder Artikel den Namen des Abos. Bei Umbenennung des Abos (Titel im Feed) wird der Snapshot
+nachgezogen.
+
+**`guid_hash`.** Eindeutigkeit über `(feed_id, sha256(guid))`, weil GUIDs bis 2048 Zeichen lang sein
+können und ein Index darauf groß würde. Fehlt die GUID, gilt der Link, sonst `sha256(titel|datum)`.
+
+## Abruf
+
+**HTTP/1.1, Weiterleitungen selbst verfolgt.** So lässt sich zählen (höchstens 5) und erkennen, ob die
+ganze Kette aus 301/308 besteht. Nur dann wird die Feed-URL dauerhaft ersetzt.
+
+**Datum in der Zukunft.** Liegt `published` mehr als eine Stunde in der Zukunft, wird es auf den
+Abrufzeitpunkt gesetzt, damit solche Artikel nicht dauerhaft oben stehen.
+
+**Fehlerhafte Abos.** Das Abrufintervall verdoppelt sich je Fehler in Folge, höchstens auf 24 Stunden.
+Ein erfolgreicher Abruf setzt es zurück.
+
+**Manueller Abruf während eines laufenden Abrufs** liefert Status `SKIPPED` statt zu warten.
+
+**Favicon.** `https://<host>/favicon.ico` der Website. Lädt es nicht, zeigt die Oberfläche ein
+RSS-Symbol. Es wird nicht serverseitig zwischengespeichert.
+
+**Keine Sperre interner Adressen.** Die App läuft für einen Nutzer auf dessen Rechner. Feeds im
+eigenen Netz (z. B. ein NAS) sollen abonnierbar sein. Abgelehnt werden nur andere Schemata als
+`http`/`https`.
+
+## Lesen und Listen
+
+**Cursor-Paginierung.** Der Cursor kodiert den Sortierschlüssel der Ansicht und die ID (Base64url):
+`published_at` für normale Ansichten, `starred_at` für „Mit Stern“ und `saved_at` für Speicherordner.
+So bleibt die Reihenfolge stabil, auch wenn neue Artikel hinzukommen.
+
+**„Nur ungelesene“ gilt nicht für „Mit Stern“ und Speicherordner.** Dort sammelt man Artikel bewusst,
+die meisten sind schon gelesen. Der Filter würde die Ansichten fast immer leer erscheinen lassen.
+
+**Verwaiste Artikel** (Abo gelöscht, Artikel mit Stern oder gespeichert) erscheinen nur in „Mit Stern“,
+in Speicherordnern und in der Suche, nicht in „Alle Artikel“.
+
+**„Alle als gelesen markieren“** markiert alle ungelesenen Artikel der Ansicht, die bis zum Ladezeitpunkt
+der Liste abgerufen wurden (`fetched_at <= before`). Maßgeblich ist der Abrufzeitpunkt, nicht das
+Veröffentlichungsdatum, damit ein später abgerufener Artikel mit altem Datum nicht ungesehen
+verschwindet.
+
+**sendBeacon.** `navigator.sendBeacon` sendet ohne Preflight nur CORS-sichere Inhaltstypen. Das
+Frontend schickt deshalb beim Verlassen der Seite JSON als `text/plain`, der Endpunkt
+`POST /api/articles/mark-read` nimmt beide Varianten an.
+
+**Markieren beim Scrollen.** Jeder Artikel trägt an seiner Oberkante ein 1-px-Element, das ein
+`IntersectionObserver` mit dem Listencontainer als `root` beobachtet. Verlässt es den sichtbaren
+Bereich nach oben, gilt der Artikel als gelesen. Die IDs sammelt eine Warteschlange und sendet sie
+höchstens einmal pro Sekunde, Fehlschläge bis zu dreimal mit wachsender Wartezeit.
+
+**Zähler.** Das Frontend passt die Ungelesen-Zähler sofort lokal an und lädt `/api/counts` alle zwei
+Minuten sowie nach „Alle als gelesen markieren“ neu.
+
+**Seitenleiste.** Feed-Ordner merken sich ihren auf- oder zugeklappten Zustand im `localStorage`.
+Abos und Ordner lassen sich per Drag-and-drop umsortieren und zwischen Ordnern verschieben
+(`PUT /api/feeds/order`, `PUT /api/feed-folders/order`).
+
+## Aufbewahrung
+
+**Löschregel.** Gelöscht wird ein Artikel, wenn er gelesen ist, keinen Stern hat, in keinem
+Speicherordner liegt und sowohl `published_at` als auch `fetched_at` älter als die Aufbewahrungsdauer
+sind. Die zweite Bedingung verhindert, dass ein frisch abgerufener Artikel mit altem Datum sofort
+wieder verschwindet.
+
+**Gelöschte Artikel kommen nicht zurück.** Viele Feeds enthalten auch alte Einträge (etwa ein selten
+schreibendes Blog mit seinen letzten zehn Beiträgen über zwei Jahre). Ohne Gegenmaßnahme würde die
+Aufbewahrung sie löschen und der nächste Abruf sie als neue, ungelesene Artikel wieder anlegen. Zwei
+Regeln verhindern das:
+
+- Die neuesten 200 Artikel je Abo bleiben immer erhalten (`reader.retention.keep-per-feed`). Das
+  deckt auch Einträge ohne Datum ab, deren `published_at` der Abrufzeitpunkt ist.
+- Ein Abruf legt Einträge, die älter als die Aufbewahrungsdauer sind, nicht neu an. Ausnahme ist der
+  erste erfolgreiche Abruf eines Abos (z. B. nach dem OPML-Import), damit ein neues Abo seine
+  vorhandenen Artikel zeigt.
+
+## Suche
+
+**Analyzer.** Standard-Tokenizer, Kleinschreibung, `germanNormalization` (ä → a, ß → ss) und
+`germanLightStem`. Für den HTML-Inhalt zusätzlich der Char-Filter `htmlStrip`. Komposita werden nicht
+zerlegt: „Datenschutz“ findet nicht „Datenschutzgrundverordnung“, wohl aber „Datenschutz*“.
+
+**Abfragesyntax.** `simpleQueryString` mit UND als Standard, Phrasen in Anführungszeichen und `*` als
+Präfix. Bei ungültiger Syntax wird die Eingabe als einfache Wortliste gesucht.
+
+**Hervorhebung** mit dem `plain`-Highlighter (der `unified`-Highlighter in Hibernate Search unterstützt
+keine Fragmentgröße). Der Server kodiert den Text als HTML und setzt `<mark>`, das Frontend gibt ihn per
+`v-html` aus.
+
+**Indexpflege bei Massenänderungen.** JPQL-Updates (alle als gelesen, Löschen eines Abos, Aufbewahrung)
+umgehen Hibernate Search. `IndexSyncService` entfernt gelöschte Artikel im selben Vorgang aus dem Index
+und indexiert geänderte nach dem Commit in Blöcken von 200 neu.
+
+**Synchronisierung `read-sync` statt `write-sync`.** Mit dem Standard `write-sync` schreibt Lucene nach
+jeder Transaktion einen Commit mit `fsync`. Auf dem Testrechner (Windows) dauerte das über eine Sekunde
+je Aufruf, `POST /api/articles/mark-read` lag dadurch weit über den geforderten 100 ms. Mit
+`read-sync` sind Änderungen nach dem Commit der Transaktion sofort durchsuchbar, der Lucene-Commit
+läuft höchstens einmal pro Sekunde im Hintergrund (`commit_interval`). Bei einem Absturz können die
+Indexänderungen der letzten Sekunde fehlen. Fehlende Artikel erkennt der Start (Anzahl im Index ≠
+Anzahl in der Datenbank) und baut den Index neu auf. Ein abweichender Gelesen- oder Stern-Status im
+Index wirkt sich nur auf die Suchfilter aus, bis der Artikel das nächste Mal geändert wird.
+
+## Startzeit
+
+Gemessen auf dem Entwicklungsrechner (Windows 11, Java 21): `java -jar target/rss-reader.jar` startet
+in 10 bis 17 Sekunden. Der größte Teil ist Laden und Prüfen der rund 20.000 Klassen aus dem
+verschachtelten JAR (Hibernate ORM, Hibernate Search, Lucene, Spring), kaum CPU-Zeit im Anwendungscode.
+`bootstrap-mode: deferred` und Lazy-Initialisierung brachten keinen messbaren Gewinn.
+
+Die Skripte `scripts/start.sh` und `scripts/start.ps1` entpacken das JAR (`-Djarmode=tools extract`)
+und erzeugen beim ersten Start ein CDS-Archiv (Class Data Sharing) mit einem Trainingslauf
+(`-XX:ArchiveClassesAtExit`, `-Dspring.context.exit=onRefresh`, gut eine Minute, einmal je Build).
+Danach startet die Anwendung in 3 bis 4 Sekunden. Das erfüllt die Vorgabe von unter 10 Sekunden. Der
+Suchindex wird in beiden Fällen im Hintergrund aufgebaut und verzögert den Start nicht.
+
+## Sicherheit
+
+**Keine Anmeldung, nur lokal.** Die App wird von einem Nutzer auf dem eigenen Rechner verwendet.
+Anmeldung und die Anbindung von Reader-Apps (Google-Reader- und Fever-API) sind aus den Anforderungen
+gestrichen (Abschnitt 10.1 entfallen).
+
+**CSRF ohne Anmeldung.** Ein Filter lehnt schreibende Aufrufe unter `/api` ab, deren `Origin`-Header
+weder zum `Host` noch zu `reader.allowed-origins` passt. So kann eine fremde Website im Browser des
+Nutzers keine Abos anlegen oder löschen. Aufrufe ohne `Origin` (z. B. curl) sind erlaubt.
+
+**Content-Security-Policy.** `script-src 'self'` ohne `unsafe-inline`. Für Styles ist `unsafe-inline`
+nötig, weil Quasar Inline-Styles setzt. Bilder und Medien dürfen von überall kommen, weil Feed-Inhalte
+sie von fremden Servern einbinden. Zusätzlich `Referrer-Policy: no-referrer`, damit Feed-Server beim
+Laden von Bildern nicht sehen, was man liest.
+
+**Externe Links** im bereinigten Inhalt erhalten `target="_blank" rel="noopener noreferrer"`, Bilder
+`loading="lazy"`. `srcset` wird entfernt, weil es relative Adressen enthalten kann, die jsoup nicht
+auflöst.
+
+## OPML
+
+**Import.** Verschachtelte Ordner werden zu einem Feed-Ordner mit dem Pfad als Name zusammengefasst
+(„Technik / Linux“), weil das Datenmodell nur eine Ebene kennt. Der Name des Abos kommt aus `title`,
+sonst `text`. Er wird als Titel übernommen, nicht als eigener Name, damit der Feed beim ersten Abruf
+seinen echten Titel setzen kann. Bereits vorhandene und doppelte Adressen werden übersprungen, Adressen
+mit anderem Schema als `http`/`https` als fehlerhaft gemeldet. Die neuen Abos werden nach dem Commit im
+Hintergrund abgerufen.
+
+## Performance-Messung
+
+Das Seed-Skript (`PerfDataSeeder`, Profil `perf`) schreibt per JDBC-Batch statt über JPA, weil 100.000
+Artikel über JPA mehrere Minuten bräuchten. Die Sequenzen werden danach hinter die höchste ID gesetzt.
+Die Messung (`PerformanceTest`, Tag `perf`) läuft nur mit `./mvnw -Pperf verify` und nutzt eine
+Datei-Datenbank unter `target/perf-data`, die spätere Läufe wiederverwenden.

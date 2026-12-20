@@ -1,0 +1,27 @@
+package de.example.reader.web.dto;
+
+import de.example.reader.domain.Feed;
+
+import java.time.Instant;
+
+public record FeedDto(
+        Long id,
+        String title,
+        String customTitle,
+        String feedUrl,
+        String siteUrl,
+        String faviconUrl,
+        Long folderId,
+        int position,
+        long unreadCount,
+        String lastError,
+        int errorCount,
+        Instant lastFetchedAt,
+        Instant lastSuccessAt) {
+
+    public static FeedDto of(Feed feed, long unreadCount) {
+        return new FeedDto(feed.getId(), feed.getDisplayTitle(), feed.getCustomTitle(), feed.getFeedUrl(),
+                feed.getSiteUrl(), feed.getFaviconUrl(), feed.getFolderId(), feed.getPosition(), unreadCount,
+                feed.getLastError(), feed.getErrorCount(), feed.getLastFetchedAt(), feed.getLastSuccessAt());
+    }
+}

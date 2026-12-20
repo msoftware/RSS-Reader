@@ -1,0 +1,19 @@
+package de.example.reader.repository;
+
+import java.time.Instant;
+
+/** Artikel für Listen, ohne den vollen Inhalt. {@code sortKey} ist der Wert, nach dem die Liste sortiert ist. */
+public record ArticleRow(
+        Long id,
+        Long feedId,
+        String feedTitle,
+        String title,
+        String link,
+        String author,
+        String summary,
+        String imageUrl,
+        Instant publishedAt,
+        boolean read,
+        boolean starred,
+        Instant sortKey) {
+}

@@ -1,0 +1,107 @@
+import { http } from './client';
+import type {
+  Article,
+  ArticlePage,
+  Counts,
+  Feed,
+  FeedFolder,
+  OpmlImportReport,
+  RefreshResult,
+  SaveFolder,
+  SearchResult,
+  Settings,
+  SortOrder,
+  Subscriptions,
+} from './types';
+
+export interface ArticleListParams {
+  feedId?: number;
+  feedFolderId?: number;
+  saveFolderId?: number;
+  starred?: boolean;
+  unreadOnly?: boolean;
+  sort?: SortOrder;
+  cursor?: string | null;
+  size?: number;
+}
+
+export interface SearchParams {
+  q: string;
+  feedId?: number;
+  feedFolderId?: number;
+  unreadOnly?: boolean;
+  starred?: boolean;
+  sort?: 'relevance' | 'newest';
+  page?: number;
+  size?: number;
+}
+
+export const api = {
+  subscriptions: () => http.get<Subscriptions>('/subscriptions').then((r) => r.data),
+  counts: () => http.get<Counts>('/counts').then((r) => r.data),
+
+  createFeed: (url: string, folderId: number | null) =>
+    http.post<Feed>('/feeds', { url, folderId }).then((r) => r.data),
+  updateFeed: (id: number, changes: { customTitle?: string | null; folderId?: number | null }) =>
+    http.patch<Feed>(`/feeds/${id}`, changes).then((r) => r.data),
+  deleteFeed: (id: number) => http.delete(`/feeds/${id}`).then(() => undefined),
+  refreshFeed: (id: number) => http.post<RefreshResult>(`/feeds/${id}/refresh`).then((r) => r.data),
+  refreshAll: () => http.post('/feeds/refresh').then(() => undefined),
+  reorderFeeds: (ids: number[]) => http.put('/feeds/order', { ids }).then(() => undefined),
+
+  createFeedFolder: (name: string) =>
+    http.post<FeedFolder>('/feed-folders', { name }).then((r) => r.data),
+  renameFeedFolder: (id: number, name: string) =>
+    http.patch<FeedFolder>(`/feed-folders/${id}`, { name }).then((r) => r.data),
+  deleteFeedFolder: (id: number) => http.delete(`/feed-folders/${id}`).then(() => undefined),
+  reorderFeedFolders: (ids: number[]) =>
+    http.put('/feed-folders/order', { ids }).then(() => undefined),
+
+  articles: (params: ArticleListParams) =>
+    http.get<ArticlePage>('/articles', { params }).then((r) => r.data),
+  article: (id: number) => http.get<Article>(`/articles/${id}`).then((r) => r.data),
+  markRead: (ids: number[], read = true) =>
+    http.post<{ updated: number }>('/articles/mark-read', { ids, read }).then((r) => r.data),
+  markAllRead: (body: { feedId?: number; feedFolderId?: number; before: string }) =>
+    http.post<{ updated: number }>('/articles/mark-all-read', body).then((r) => r.data),
+  star: (id: number, starred: boolean) =>
+    (starred ? http.put(`/articles/${id}/star`) : http.delete(`/articles/${id}/star`)).then(
+      (r) => r.data as { id: number; starred: boolean },
+    ),
+  setSaveFolders: (id: number, folderIds: number[]) =>
+    http
+      .put<{ saveFolderIds: number[] }>(`/articles/${id}/save-folders`, { folderIds })
+      .then((r) => r.data.saveFolderIds),
+
+  saveFolders: () => http.get<SaveFolder[]>('/save-folders').then((r) => r.data),
+  createSaveFolder: (name: string) =>
+    http.post<SaveFolder>('/save-folders', { name }).then((r) => r.data),
+  renameSaveFolder: (id: number, name: string) =>
+    http.patch<SaveFolder>(`/save-folders/${id}`, { name }).then((r) => r.data),
+  deleteSaveFolder: (id: number) => http.delete(`/save-folders/${id}`).then(() => undefined),
+  removeFromSaveFolder: (folderId: number, articleId: number) =>
+    http.delete(`/save-folders/${folderId}/articles/${articleId}`).then(() => undefined),
+
+  search: (params: SearchParams) =>
+    http.get<SearchResult>('/search', { params }).then((r) => r.data),
+
+  importOpml: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return http.post<OpmlImportReport>('/opml/import', form).then((r) => r.data);
+  },
+  exportOpmlUrl: '/api/opml/export',
+
+  settings: () => http.get<Settings>('/settings').then((r) => r.data),
+  updateSettings: (changes: Partial<Settings>) =>
+    http.put<Settings>('/settings', changes).then((r) => r.data),
+};
+
+/** Sendet IDs beim Verlassen der Seite per sendBeacon (FA-4.4). */
+export function beaconMarkRead(ids: number[]): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.sendBeacon !== 'function') {
+    return false;
+  }
+  // Text statt JSON-Blob: sendBeacon erlaubt nur CORS-sichere Inhaltstypen ohne Preflight
+  return navigator.sendBeacon('/api/articles/mark-read', JSON.stringify({ ids, read: true }));
+}

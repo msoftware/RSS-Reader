@@ -1,0 +1,95 @@
+<template>
+  <div>
+    <q-item
+      clickable
+      dense
+      class="q-py-xs"
+      :aria-expanded="open"
+      @click="emit('toggle', article.id)"
+    >
+      <q-item-section side class="q-pr-sm">
+        <q-btn
+          flat
+          round
+          dense
+          size="sm"
+          :icon="article.starred ? 'star' : 'star_border'"
+          :color="article.starred ? 'amber-9' : 'grey-7'"
+          :aria-label="article.starred ? 'Stern entfernen' : 'Stern setzen'"
+          @click.stop="articles.toggleStar(article.id)"
+        />
+      </q-item-section>
+      <q-item-section class="gt-xs compact-feed">
+        <div class="ellipsis-1 text-grey-8 text-caption">{{ article.feedTitle }}</div>
+      </q-item-section>
+      <q-item-section class="compact-title">
+        <div class="ellipsis-1">
+          <span
+            v-if="article.titleHighlight"
+            class="article-title"
+            v-html="article.titleHighlight"
+          ></span>
+          <span v-else class="article-title">{{ article.title || '(ohne Titel)' }}</span>
+          <span v-if="article.summary" class="text-grey-7"> – {{ article.summary }}</span>
+        </div>
+      </q-item-section>
+      <q-item-section side class="q-pl-sm">
+        <div class="row items-center no-wrap q-gutter-x-xs">
+          <q-icon v-if="article.saveFolderIds.length" name="bookmark" size="16px" color="primary">
+            <q-tooltip>{{ savedTooltip }}</q-tooltip>
+          </q-icon>
+          <span class="text-caption text-grey-8">
+            {{ relativeDate(article.publishedAt) }}
+            <q-tooltip>{{ absoluteDate(article.publishedAt) }}</q-tooltip>
+          </span>
+        </div>
+      </q-item-section>
+    </q-item>
+    <ArticleContent v-if="open" :article="article" />
+    <q-separator />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { ArticleListItem } from '@/api/types';
+import { useArticlesStore } from '@/stores/articles';
+import { useSubscriptionsStore } from '@/stores/subscriptions';
+import { absoluteDate, relativeDate } from '@/utils/date';
+import ArticleContent from './ArticleContent.vue';
+
+const props = defineProps<{ article: ArticleListItem; open: boolean }>();
+const emit = defineEmits<{ toggle: [id: number] }>();
+const articles = useArticlesStore();
+const subscriptions = useSubscriptionsStore();
+
+const savedTooltip = computed(
+  () =>
+    'Gespeichert in: ' +
+    props.article.saveFolderIds
+      .map((id) => subscriptions.saveFolderById(id)?.name ?? '?')
+      .join(', '),
+);
+</script>
+
+<style lang="scss">
+.compact-feed {
+  flex: 0 0 160px;
+  max-width: 160px;
+  min-width: 0;
+  padding-right: 12px;
+}
+
+.compact-title,
+.compact-feed {
+  overflow: hidden;
+
+  > .ellipsis-1 {
+    max-width: 100%;
+  }
+}
+
+.compact-title {
+  min-width: 0;
+}
+</style>

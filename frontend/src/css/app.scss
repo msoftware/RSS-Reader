@@ -1,0 +1,138 @@
+// Globale Stile der App
+
+html,
+body {
+  height: 100%;
+}
+
+// Eigener Scrollbereich der Artikelliste (Basis für das Markieren beim Scrollen)
+.article-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+  position: relative;
+}
+
+.article-item {
+  position: relative;
+  border-left: 3px solid transparent;
+
+  &.is-selected {
+    border-left-color: $primary;
+  }
+
+  &.is-read {
+    opacity: 0.7;
+  }
+}
+
+.article-title {
+  font-weight: 400;
+
+  .is-unread & {
+    font-weight: 700;
+  }
+}
+
+// Markierung der Oberkante eines Artikels für den IntersectionObserver
+.read-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.article-content {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  font-size: 15px;
+  max-width: 780px;
+
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+
+  pre {
+    overflow-x: auto;
+    padding: 8px;
+    background: rgba(127, 127, 127, 0.12);
+  }
+
+  blockquote {
+    border-left: 3px solid rgba(127, 127, 127, 0.4);
+    margin-left: 0;
+    padding-left: 12px;
+  }
+
+  table {
+    border-collapse: collapse;
+    max-width: 100%;
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+mark {
+  background: #fff176;
+  color: inherit;
+  padding: 0 1px;
+}
+
+.body--dark mark {
+  background: #8d7b00;
+}
+
+.end-spacer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 32px;
+  color: #616161;
+
+  .body--dark & {
+    color: #bdbdbd;
+  }
+}
+
+.nav-unread {
+  font-weight: 700;
+}
+
+.feed-favicon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.ellipsis-1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drop-target {
+  outline: 2px dashed $primary;
+  outline-offset: -2px;
+}
+
+// Dunkles Farbschema: ausreichender Kontrast für Nebentexte und Links (WCAG AA)
+.body--dark {
+  .text-grey-7,
+  .text-grey-8 {
+    color: #b0b0b0 !important;
+  }
+
+  .text-primary,
+  .article-content a {
+    color: #8ab4f8 !important;
+  }
+
+  .end-spacer {
+    color: #b0b0b0;
+  }
+}

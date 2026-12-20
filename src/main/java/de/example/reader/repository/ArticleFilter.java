@@ -1,0 +1,32 @@
+package de.example.reader.repository;
+
+import java.time.Instant;
+
+/**
+ * Filter und Position für Artikellisten.
+ *
+ * @param feedId       nur Artikel dieses Abos
+ * @param feedFolderId nur Artikel der Abos in diesem Feed-Ordner
+ * @param saveFolderId nur Artikel in diesem Speicherordner (sortiert nach {@code savedAt})
+ * @param starred      nur Artikel mit Stern (sortiert nach {@code starredAt})
+ * @param unreadOnly   nur ungelesene (gilt nicht für Stern- und Speicherordner-Listen)
+ * @param oldestFirst  aufsteigend statt absteigend sortieren
+ * @param cursorKey    Sortierwert des letzten Eintrags der vorigen Seite
+ * @param cursorId     ID des letzten Eintrags der vorigen Seite
+ * @param limit        Anzahl Einträge
+ */
+public record ArticleFilter(
+        Long feedId,
+        Long feedFolderId,
+        Long saveFolderId,
+        boolean starred,
+        boolean unreadOnly,
+        boolean oldestFirst,
+        Instant cursorKey,
+        Long cursorId,
+        int limit) {
+
+    public boolean isCollectionView() {
+        return saveFolderId != null || starred;
+    }
+}

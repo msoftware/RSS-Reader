@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="1.0">
+  <head><title>Feedly-Export</title></head>
+  <body>
+    <outline text="Technik" title="Technik">
+      <outline type="rss" text="Heise" title="heise online" xmlUrl="https://heise.example.invalid/rss/heise-atom.xml" htmlUrl="https://heise.example.invalid/"/>
+      <outline text="Linux" title="Linux">
+        <outline type="rss" text="LWN" title="LWN.net" xmlUrl="https://lwn.example.invalid/headlines/rss" htmlUrl="https://lwn.example.invalid"/>
+      </outline>
+    </outline>
+    <outline text="Nachrichten">
+      <outline type="rss" text="Tagesschau" xmlUrl="https://tagesschau.example.invalid/index~rss2.xml"/>
+      <outline type="rss" text="Heise doppelt" xmlUrl="https://heise.example.invalid/rss/heise-atom.xml"/>
+    </outline>
+    <outline type="rss" text="Ohne Ordner" xmlurl="https://solo.example.invalid/feed"/>
+    <outline type="rss" text="Kaputt" xmlUrl="ftp://ftp.example.org/feed"/>
+    <outline text="Leerer Ordner"/>
+  </body>
+</opml>

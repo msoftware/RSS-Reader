@@ -1,0 +1,23 @@
+reader:
+  data-dir: ./target/test-data/${random.uuid}
+  fetch:
+    scheduler-enabled: false
+    timeout: 2s
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:reader-${random.uuid};DB_CLOSE_DELAY=-1
+  jpa:
+    properties:
+      hibernate:
+        search:
+          # directory.root aus application.yml ist bei local-heap ungenutzt
+          configuration_property_checking:
+            strategy: ignore
+          backend:
+            directory:
+              type: local-heap
+          indexing:
+            plan:
+              synchronization:
+                strategy: sync
