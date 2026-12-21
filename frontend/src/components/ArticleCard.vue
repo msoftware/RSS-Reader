@@ -86,7 +86,18 @@
         />
         <div class="col text-body2">
           <span v-if="article.summaryHighlight" v-html="article.summaryHighlight"></span>
-          <span v-else>{{ article.summary }}</span>
+          <span v-else>
+            <q-icon
+              v-if="article.videoSummary"
+              name="smart_display"
+              size="16px"
+              class="q-mr-xs text-grey-7"
+              aria-label="KI-Zusammenfassung des Videos"
+            >
+              <q-tooltip>KI-Zusammenfassung des Videos</q-tooltip>
+            </q-icon>
+            {{ article.summary }}
+          </span>
         </div>
       </div>
       <q-btn

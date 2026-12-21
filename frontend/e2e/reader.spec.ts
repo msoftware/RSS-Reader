@@ -488,3 +488,64 @@ test('KI Stufe 3: KI-Bedingung, Übersetzen, Vorlesen und Frage stellen', async 
   await dialog.locator('a.citation').first().click();
   await expect(page).toHaveURL(new RegExp(`/article/${volcano?.id}$`));
 });
+
+test('YouTube: Video-Zusammenfassung aus dem Transkript', async ({ page }) => {
+  test.setTimeout(60_000);
+  const settings = await page.request.put('/api/ai/settings', {
+    data: {
+      enabled: true,
+      chatBaseUrl: `${FIXTURES}/v1`,
+      chatModel: 'test/chat',
+      features: { videoSummaries: true },
+    },
+  });
+  expect(settings.ok()).toBe(true);
+
+  // Bei YouTube-Adressen bietet der Dialog „Shorts weglassen“ an
+  await page.goto('/');
+  await page.getByTestId('add-feed').click();
+  await expect(page.getByTestId('add-feed-no-shorts')).toHaveCount(0);
+  await page.getByTestId('add-feed-url').fill('https://www.youtube.com/@kaffee');
+  await expect(page.getByTestId('add-feed-no-shorts')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  const feed = (await (
+    await page.request.post('/api/feeds', { data: { url: `${FIXTURES}/youtube.xml` } })
+  ).json()) as { id: number };
+  // Der Hintergrundjob holt das Transkript und fasst es zusammen
+  await expect
+    .poll(
+      async () => {
+        const list = (await (await page.request.get(`/api/articles?feedId=${feed.id}`)).json()) as {
+          items: { title: string; videoSummary: boolean }[];
+        };
+        return list.items.filter((a) => a.videoSummary).map((a) => a.title);
+      },
+      { timeout: 20_000 },
+    )
+    .toEqual(['Kaffeemaschine im Test']);
+
+  await page.reload();
+  const video = page.locator('.article-item').filter({ hasText: 'Kaffeemaschine im Test' });
+  await expect(video).toContainText('Eine Kaffeemaschine im Test · Sie ist schnell und leise');
+  await expect(video).not.toContainText('Jetzt abonnieren');
+  await video.getByRole('button', { name: 'Weiterlesen' }).click();
+  const summary = video.getByTestId('video-summary');
+  await expect(summary).toContainText('Video-Zusammenfassung');
+  await expect(summary).toContainText('(aus dem Transkript)');
+  await expect(summary.locator('strong')).toHaveText('leise');
+  await expect(video.getByTestId('ai-summarize')).toHaveCount(0);
+  await video.getByTestId('video-transcript').click();
+  await expect(video.getByTestId('video-transcript-text')).toContainText(
+    'today we test a coffee machine it is fast and quiet',
+  );
+
+  // Ohne Untertitel: Hinweis und Knopf für einen neuen Versuch
+  const live = page.locator('.article-item').filter({ hasText: 'Livestream ohne Untertitel' });
+  await live.getByRole('button', { name: 'Weiterlesen' }).click();
+  await expect(live.getByTestId('video-summary')).toContainText(
+    'Das Video hat (noch) keine Untertitel.',
+  );
+  await live.getByTestId('video-summarize').click();
+  await expect(live.getByTestId('video-summary')).toContainText('keine Untertitel');
+});

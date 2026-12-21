@@ -77,6 +77,8 @@ java -jar target/rss-reader.jar --reader.data-dir=/var/lib/rss-reader
 | `reader.allowed-origins` | leer | Zusätzlich erlaubte Origins für schreibende API-Aufrufe |
 | `reader.notifications.hourly-limit` | `10` | Höchstens so viele Benachrichtigungen je Regel und Stunde |
 | `reader.notifications.zone` | Systemzeitzone | Zeitzone für die Ruhezeit |
+| `reader.video.yt-dlp-command` | `yt-dlp` | Aufruf von yt-dlp für YouTube-Transkripte, z. B. `C:/Tools/yt-dlp.exe` |
+| `reader.video.sub-langs` | `.*-orig,de,en` | Untertitel-Sprachen; `.*-orig` ist die Spur in der gesprochenen Sprache |
 | `READER_SECRET` (Umgebung) | leer | Schlüssel für gespeicherte Zugangsdaten statt `data/secret.key` |
 
 Abrufintervall, Aufbewahrungsdauer, Ansicht, Sortierung und dunkles Farbschema stellt man in der
@@ -97,6 +99,9 @@ melden neue Artikel auch direkt über ihr Kontextmenü („Bei neuen Artikeln be
 
 ### Feed-Werkzeuge
 
+- **YouTube:** Im Dialog „Abo hinzufügen“ die Adresse eines Kanals (`/@name`, `/channel/UC…`), einer
+  Playlist oder eines Videos eingeben; die App abonniert den Feed des Kanals bzw. der Playlist (die
+  15 neuesten Videos). „Shorts weglassen“ nimmt den Kanal-Feed ohne Shorts.
 - **Webseite ohne Feed:** Im Dialog „Abo hinzufügen“ die Quelle „Webseite ohne Feed“ wählen und
   CSS-Selektoren für Eintrag, Titel und Link angeben (optional Datum, Zusammenfassung, Bild).
   „Vorschau“ zeigt die ersten zehn Einträge. JavaScript auf der Seite wird nicht ausgeführt.
@@ -146,8 +151,14 @@ wird erst nach einem **Neustart** wirksam. Danach jede Funktion einzeln einschal
 - **Übersetzen** an Artikeln in einer anderen Sprache als der Ausgabesprache, gespeichert wie die
   Zusammenfassung.
 - **Vorlesen** über die Stimmen des Browsers, auch ohne Endpunkt.
+- **YouTube-Videos zusammenfassen**: Für neue Videos aus YouTube-Abos holt die App im Hintergrund das
+  Transkript (die Untertitel) und fasst es mit dem Chat-Modell zusammen. Die Kernpunkte stehen in der
+  Liste statt der Videobeschreibung und oben im aufgeklappten Artikel. Dafür muss
+  [yt-dlp](https://github.com/yt-dlp/yt-dlp) installiert sein (`winget install yt-dlp`,
+  `brew install yt-dlp` oder `pip install yt-dlp`); liegt es nicht im `PATH`, den Pfad mit
+  `--reader.video.yt-dlp-command=…` angeben. Die App lädt nur Untertitel, keine Videos.
 
-Artikeltexte und gestellte Fragen gehen dabei an den eingetragenen Anbieter. Der API-Schlüssel liegt verschlüsselt in der
+Artikeltexte, Video-Transkripte und gestellte Fragen gehen dabei an den eingetragenen Anbieter. Der API-Schlüssel liegt verschlüsselt in der
 Datenbank (wie die ntfy-Zugangsdaten). Ein Tageslimit (Standard 200 Chat-Aufrufe) begrenzt die Kosten.
 
 ## Backup
@@ -244,6 +255,7 @@ wartet auf den Suchindex und misst das 95. Perzentil von `GET /api/articles`, `G
 │   ├── notify/                  ntfy-Versand, Drosselung, Ruhezeit, verschlüsselte Zugangsdaten
 │   ├── ai/                      KI: Client, Einstellungen, Embeddings, Dubletten, Zusammenfassung, Digest,
 │   │                            Ranking, Fragen, KI-Bedingung, Übersetzung
+│   ├── video/                   YouTube: Feed-Adressen, Transkripte mit yt-dlp, Video-Zusammenfassungen
 │   ├── perf/                    Seed-Skript (Profil perf)
 │   └── web/                     REST-Controller, DTOs, Fehlerbehandlung, Sicherheits-Header
 ├── src/main/java/db/migration/        Flyway-Migrationen in Java (Lesezeit nachrechnen)

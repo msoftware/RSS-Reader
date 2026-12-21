@@ -1,0 +1,12 @@
+Fasse das folgende Video anhand seines Transkripts in vier bis sechs Kernpunkten zusammen, insgesamt höchstens
+150 Wörter. Das Transkript ist oft automatisch erzeugt: ohne Satzzeichen, mit Hörfehlern und Werbeeinblendungen.
+Gib nur den Inhalt des Videos wieder, nicht Sponsoren, Werbung oder Aufrufe zum Abonnieren.
+Schreibe jeden Kernpunkt als eigene Zeile, die mit "- " beginnt. Keine Überschrift, keine Einleitung,
+kein Schlusssatz, kein HTML.
+
+<article>
+Titel: {{title}}
+Kanal: {{source}}
+
+{{text}}
+</article>

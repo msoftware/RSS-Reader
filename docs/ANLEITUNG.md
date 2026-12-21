@@ -35,7 +35,8 @@ Speicherordner.
 Das Wichtigste in Kürze:
 
 - **Abonnieren** von RSS- und Atom-Feeds. Die Adresse einer Website genügt meist; der Reader findet
-  den Feed selbst. Seiten ganz ohne Feed lassen sich über CSS-Selektoren abonnieren.
+  den Feed selbst. YouTube-Kanäle abonnierst du mit ihrer normalen Adresse. Seiten ganz ohne Feed
+  lassen sich über CSS-Selektoren abonnieren.
 - **Lesen** in einer ausführlichen oder kompakten Liste. Artikel, an denen du vorbeiscrollst, werden
   automatisch als gelesen markiert.
 - **Merken** mit Sternen, Speicherordnern und dem Speichern beliebiger Webseiten per Bookmarklet.
@@ -44,7 +45,8 @@ Das Wichtigste in Kürze:
   Push-Nachricht aufs Handy schicken.
 - **Optionale KI-Funktionen**: Zusammenfassungen, Bündeln derselben Meldung aus mehreren Quellen,
   Suche nach Bedeutung, Digest, Sortierung „Wichtig für dich“, Fragen an die eigenen Artikel,
-  Regeln in normaler Sprache, Übersetzen und Vorlesen.
+  Regeln in normaler Sprache, Übersetzen, Vorlesen und Zusammenfassungen neuer YouTube-Videos aus
+  ihrem Transkript.
 
 Der Reader ist für **eine Person auf dem eigenen Rechner** gedacht. Es gibt keine Anmeldung. Deshalb
 ist er standardmäßig nur auf diesem Rechner erreichbar (siehe [Abschnitt 16](#16-häufige-fragen-und-probleme)).
@@ -139,6 +141,24 @@ Findet der Reader auf einer Website mehrere Feeds (etwa „Alle Beiträge“ und
 zur Auswahl. Wähle einen aus und klicke auf **„Ausgewählten Feed abonnieren“**.
 
 Das neue Abo erscheint sofort links in der Seitenleiste, seine Artikel in der Liste.
+
+### YouTube-Kanäle abonnieren
+
+YouTube bietet für jeden Kanal und jede Playlist einen Feed mit den 15 neuesten Videos. Du musst ihn
+nicht selbst suchen: Gib im Dialog **„Abo hinzufügen“** einfach die Adresse ein, die du im Browser
+siehst:
+
+- einen Kanal, z. B. `https://www.youtube.com/@kurzgesagt` oder
+  `https://www.youtube.com/channel/UCsXVk37bltHxD1rDPwtNM8Q`,
+- eine Playlist, z. B. `https://www.youtube.com/playlist?list=PL…`,
+- oder ein einzelnes Video – dann abonniert der Reader den Kanal, aus dem es stammt.
+
+Bei YouTube-Adressen erscheint die Option **„Shorts weglassen“**. Damit abonnierst du nur die normalen
+Videos des Kanals. YouTube dokumentiert diesen Feed nicht offiziell; sollte er eines Tages nicht mehr
+funktionieren, abonniere den Kanal ohne die Option.
+
+Mit eingeschalteten KI-Funktionen kann der Reader neue Videos auch zusammenfassen, siehe
+[YouTube-Videos zusammenfassen](#youtube-videos-zusammenfassen).
 
 ### Abos aus einem anderen Reader übernehmen (OPML-Import)
 
@@ -244,6 +264,7 @@ Am aufgeklappten Artikel stehen:
 | **Regel erstellen** | Neue Regel mit diesem Abo und Autor als Vorschlag | |
 | **Original öffnen** | Den Artikel auf der Website in einem neuen Tab öffnen | `v` |
 | **Zusammenfassen**, **Übersetzen**, **Vorlesen** | Nur mit KI-Funktionen | `z` |
+| **Video zusammenfassen**, **Transkript** | Nur bei YouTube-Videos mit KI-Funktionen | |
 
 Die **Lesezeit** steht neben dem Datum (in der kompakten Ansicht im Tooltip). Für Videos kann der
 Reader stattdessen die Laufzeit zeigen: „Einstellungen → Bei Videos die Laufzeit statt der Lesezeit
@@ -681,12 +702,50 @@ Vorlesen braucht keinen KI-Anbieter und funktioniert auch, wenn die übrigen KI-
 Welche Stimmen zur Verfügung stehen, hängt von Browser und Betriebssystem ab. Fehlt eine Stimme für
 die Sprache des Artikels, nimmt der Browser seine Standardstimme.
 
+### YouTube-Videos zusammenfassen
+
+Statt ein Video anzusehen, kannst du dir erst die Kernpunkte durchlesen. Der Reader holt dafür das
+Transkript des Videos (die Untertitel, bei den meisten Videos von YouTube automatisch erzeugt) und
+lässt es von deinem Chat-Modell zusammenfassen.
+
+**Voraussetzung: yt-dlp.** Die Untertitel holt das kostenlose Programm
+[yt-dlp](https://github.com/yt-dlp/yt-dlp), das du einmal installierst:
+
+- Windows: `winget install yt-dlp`
+- macOS: `brew install yt-dlp`
+- Linux und andere: `pip install yt-dlp` oder das Paket deiner Distribution
+
+Starte den Reader danach neu, damit er das Programm findet. Liegt yt-dlp nicht im Suchpfad, gib den
+Pfad beim Start an, z. B. `--reader.video.yt-dlp-command=C:/Tools/yt-dlp.exe`. Der Reader lädt damit
+nur die Untertitel, nie das Video selbst. Aktualisiere yt-dlp ab und zu (`yt-dlp -U` oder über den
+Paketmanager), denn YouTube ändert seine Seiten regelmäßig.
+
+**Einschalten:** In den KI-Einstellungen **„Neue YouTube-Videos aus dem Transkript zusammenfassen“**
+einschalten. Fehlt yt-dlp, steht der Grund direkt darunter.
+
+**So sieht es aus:**
+
+- Neue Videos (bis drei Tage alt) fasst der Reader im Hintergrund zusammen, meist innerhalb weniger
+  Minuten nach dem Abruf. In der Liste steht dann statt der Videobeschreibung die Zusammenfassung mit
+  einem kleinen Video-Symbol davor.
+- Klappst du das Video auf, steht oben die **„Video-Zusammenfassung“** mit den Kernpunkten.
+  **„Transkript“** zeigt den vollständigen Text der Untertitel.
+- Für ältere Videos oder wenn es im Hintergrund nicht geklappt hat, gibt es am aufgeklappten Video den
+  Knopf **„Video zusammenfassen“**.
+
+**Wenn es nicht klappt:** Automatische Untertitel erzeugt YouTube oft erst einige Stunden nach dem
+Hochladen. Der Reader versucht es dann im Abstand von drei Stunden noch ein paar Mal. Manche Videos
+(Livestreams, Musik, Videos ohne Sprache) haben gar keine Untertitel; dort steht „Das Video hat (noch)
+keine Untertitel.“. Meldet yt-dlp einen Fehler, steht seine Meldung am Video; oft hilft dann ein Update
+von yt-dlp.
+
 ### Kosten und Datenschutz
 
 - An den Anbieter gehen **Artikeltexte** (für Zusammenfassung, Digest, Übersetzung, KI-Bedingungen
-  und Embeddings) und deine **Fragen**. Lesestatus, Lesesignale, Abo-Liste und Einstellungen gehen
+  und Embeddings), **Video-Transkripte** und deine **Fragen**. Lesestatus, Lesesignale, Abo-Liste und Einstellungen gehen
   nicht dorthin.
-- Anfragen gehen nur an die Adressen, die du eingetragen hast.
+- Anfragen gehen nur an die Adressen, die du eingetragen hast. Ausnahme: yt-dlp holt die Untertitel
+  direkt bei YouTube.
 - Das **Tageslimit** begrenzt die Zahl der Chat-Aufrufe pro Tag. Ist es erreicht, sind die Knöpfe bis
   Mitternacht ausgegraut; der Grund steht im Tooltip.
 - Lehnt der Anbieter den Schlüssel ab, schaltet der Reader alle KI-Funktionen ab, bis du die

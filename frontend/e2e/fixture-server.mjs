@@ -49,6 +49,33 @@ function fixedRss(title, slug, entries) {
   <description>Testfeed ${title}</description>${items}</channel></rss>`;
 }
 
+/** Ein Feed wie von YouTube: Atom mit media:group, ohne content */
+function youtubeFeed(entries) {
+  const items = entries
+    .map(
+      ([id, title, description, date]) => ` <entry>
+  <id>yt:video:${id}</id>
+  <title>${title}</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=${id}"/>
+  <author><name>Kaffee-Kanal</name></author>
+  <published>${date}</published>
+  <updated>${date}</updated>
+  <media:group>
+   <media:title>${title}</media:title>
+   <media:thumbnail url="${BASE}/thumbs/${id}.jpg" width="480" height="360"/>
+   <media:description>${description}</media:description>
+  </media:group>
+ </entry>`,
+    )
+    .join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <title>Kaffee-Kanal</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa"/>
+${items}
+</feed>`;
+}
+
 // --- Simulierter OpenAI-kompatibler Endpunkt für die KI-Tests (Abschnitt 9) ---
 const DIMENSIONS = 1024;
 const aiStats = { chat: 0, embeddings: 0 };
@@ -97,8 +124,12 @@ function aiResponse(path, body, res) {
       return json(res, { choices: [{ message: { content } }] });
     }
     if (!body.stream) {
+      // Video-Zusammenfassung aus dem Transkript
+      const content = prompt.startsWith('Fasse das folgende Video')
+        ? '- Eine Kaffeemaschine im Test\n- Sie ist schnell und **leise**'
+        : 'OK';
       return json(res, {
-        choices: [{ message: { content: 'OK' } }],
+        choices: [{ message: { content } }],
         usage: { prompt_tokens: 5, completion_tokens: 1 },
       });
     }
@@ -198,6 +229,18 @@ const routes = {
         hoursAgo(3),
       ],
       ['Anzeige: Kaffee im Abo', 'Jetzt bestellen und sparen.', hoursAgo(5)],
+    ]),
+  ],
+  '/youtube.xml': () => [
+    'application/atom+xml',
+    youtubeFeed([
+      [
+        'coffee00001',
+        'Kaffeemaschine im Test',
+        'Jetzt abonnieren! Links zu Sponsoren.',
+        hoursAgo(1),
+      ],
+      ['nosubs00001', 'Livestream ohne Untertitel', 'Live dabei sein.', hoursAgo(2)],
     ]),
   ],
   '/opml-a.xml': () => ['application/rss+xml', rss('Import A', 'a', 3)],

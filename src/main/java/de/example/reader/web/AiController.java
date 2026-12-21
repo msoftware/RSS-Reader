@@ -20,6 +20,7 @@ import de.example.reader.ai.VectorIndex;
 import de.example.reader.domain.AiUsage;
 import de.example.reader.domain.ReadingSignalType;
 import de.example.reader.service.ApiException;
+import de.example.reader.video.VideoSummaryService;
 import de.example.reader.web.dto.AiSettingsDto;
 import de.example.reader.web.dto.AiStatusDto;
 import de.example.reader.web.dto.Requests;
@@ -88,6 +89,7 @@ public class AiController {
     private final AskService asks;
     private final SignalService signals;
     private final RankingService ranking;
+    private final VideoSummaryService videos;
     private final VectorIndex index;
     private final Prompts prompts;
     private final JsonMapper jsonMapper;
@@ -96,7 +98,8 @@ public class AiController {
     public AiController(AiSettingsService settings, AiGateway gateway, EmbeddingService embeddings,
                         SummaryService summaries, RelatedService related, DigestService digests,
                         TranslationService translations, AskService asks, SignalService signals,
-                        RankingService ranking, VectorIndex index, Prompts prompts, JsonMapper jsonMapper) {
+                        RankingService ranking, VideoSummaryService videos, VectorIndex index, Prompts prompts,
+                        JsonMapper jsonMapper) {
         this.settings = settings;
         this.gateway = gateway;
         this.embeddings = embeddings;
@@ -107,6 +110,7 @@ public class AiController {
         this.asks = asks;
         this.signals = signals;
         this.ranking = ranking;
+        this.videos = videos;
         this.index = index;
         this.prompts = prompts;
         this.jsonMapper = jsonMapper;
@@ -157,6 +161,7 @@ public class AiController {
         // Vorlesen läuft im Browser und braucht keinen Anbieter (FA-K.13)
         features.put("readAloud", new AiStatusDto.Feature(f.readAloud(),
                 f.readAloud() ? null : "Vorlesen: in den KI-Einstellungen ausgeschaltet."));
+        features.put("videoSummaries", new AiStatusDto.Feature(f.videoSummaries(), videos.unavailableReason(s)));
         EmbeddingService.Progress progress = embeddings.progress(s);
         AiUsage usage = gateway.usageToday();
         RankingService.Status rank = ranking.status();

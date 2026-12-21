@@ -477,7 +477,10 @@ useKeyboardShortcuts(
         if (articles.openId !== id) {
           void articles.toggleOpen(id);
         }
-        ai.summarize(id);
+        // Videos mit Zusammenfassung des Transkripts brauchen keine der Beschreibung
+        if (!articles.find(id)?.videoSummary) {
+          ai.summarize(id);
+        }
       }),
     reload: () => {
       void articles.reload();

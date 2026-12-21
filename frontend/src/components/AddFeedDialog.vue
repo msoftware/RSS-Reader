@@ -58,6 +58,18 @@
             :options="folderOptions"
             :disable="busy"
           />
+          <div v-if="isYouTube" class="q-mt-none">
+            <q-checkbox
+              v-model="excludeShorts"
+              :disable="busy"
+              label="Shorts weglassen"
+              data-test="add-feed-no-shorts"
+            />
+            <div class="text-caption text-grey-8 q-pl-sm">
+              YouTube-Kanal, Playlist oder Video: Die App abonniert den Feed des Kanals bzw. der
+              Playlist. Er enthält die 15 neuesten Videos.
+            </div>
+          </div>
           <div v-if="source === 'feed' && candidates.length">
             <div class="text-subtitle2 q-mb-xs">Auf dieser Seite gibt es mehrere Feeds:</div>
             <q-option-group v-model="candidate" :options="candidateOptions" type="radio" />
@@ -133,6 +145,13 @@ const scraper = ref<ScraperConfig>({
   imageSelector: '',
 });
 const preview = ref<WebPreview | null>(null);
+const excludeShorts = ref(false);
+/** YouTube-Adressen werden zum Feed des Kanals oder der Playlist */
+const isYouTube = computed(
+  () =>
+    source.value === 'feed' &&
+    /^\s*(https?:\/\/)?([a-z0-9-]+\.)*(youtube\.com|youtu\.be)(\/|$)/i.test(url.value),
+);
 
 watch(source, () => {
   error.value = null;
@@ -201,7 +220,12 @@ async function submit() {
     const feed =
       source.value === 'web'
         ? await api.createFeed(target.trim(), folderId.value, cleanScraper())
-        : await api.createFeed(target.trim(), folderId.value);
+        : await api.createFeed(
+            target.trim(),
+            folderId.value,
+            undefined,
+            isYouTube.value && excludeShorts.value,
+          );
     onDialogOK(feed);
   } catch (e) {
     const apiError = e as ApiError;

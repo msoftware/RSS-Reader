@@ -479,6 +479,47 @@ erste Zeile ist der übersetzte Titel. Gespeichert wird wie bei FA-K.3; „Origi
 aus der Ausgabesprache. Weil kein Anbieter beteiligt ist, ist der Schalter unabhängig vom Hauptschalter
 und vom Endpunkt; ohne Web Speech API fehlt der Knopf.
 
+## YouTube-Videos
+
+**Feed-Adressen.** YouTube bietet je Kanal `/feeds/videos.xml?channel_id=UC…` und je Playlist
+`?playlist_id=…`, jeweils mit den 15 neuesten Videos. Im Dialog „Abo hinzufügen“ werden Kanal- und
+Playlist-Adressen direkt umgerechnet; bei einem Video lädt die App die Seite und nimmt die Kanal-ID daraus;
+`/@name`-Seiten verweisen per `<link rel="alternate">` auf den Feed und laufen über die normale
+Feed-Erkennung. „Shorts weglassen“ ersetzt den Kanal-Feed durch die Playlist `UULF…` (statt `UC…`).
+Sie ist nicht dokumentiert und kann wegfallen; dann bleibt nur der Kanal-Feed mit Shorts. YouTube-Feeds
+haben weder `content` noch `summary`: Der Parser nimmt dann `media:description` als Inhalt.
+
+**Transkripte mit yt-dlp.** Für fremde Videos gibt es keine offizielle Schnittstelle für Untertitel (die
+Captions-API der YouTube Data API verlangt OAuth des Kanalinhabers), und die Untertitel-Adressen der
+Videoseite liefern ohne weitere Tokens leere Antworten. Die App ruft deshalb das separat installierte
+Programm [yt-dlp](https://github.com/yt-dlp/yt-dlp) auf, das YouTubes Änderungen laufend nachzieht,
+statt das selbst nachzubauen. yt-dlp lädt mit `--skip-download --write-subs --write-auto-subs` nur
+Untertitel im WebVTT-Format in ein temporäres Verzeichnis. Bevorzugt wird `*-orig`, die automatische Spur
+in der gesprochenen Sprache, danach `reader.video.sub-langs` in dieser Reihenfolge; maschinelle
+Übersetzungen der Untertitel werden so nur genommen, wenn es nichts anderes gibt. Die Video-ID wird vor
+dem Aufruf geprüft (11 Zeichen `[A-Za-z0-9_-]`) und steht hinter `--`; der Aufruf läuft mit
+`--ignore-config` und Zeitlimit (2 Minuten). Aus dem WebVTT werden Zeitangaben, Tags und die
+Wiederholungen automatischer Untertitel (jede Zeile erscheint dort zwei- bis dreimal) entfernt.
+
+**Hintergrundjob.** Mit dem Schalter „Neue YouTube-Videos aus dem Transkript zusammenfassen“ läuft alle
+2 Minuten ein Durchlauf: höchstens 3 neue Videos (Artikel mit YouTube-Link, höchstens 3 Tage alt, nicht
+ausgeblendet), fällige Wiederholungen, dann höchstens 3 Zusammenfassungen. Automatische Untertitel
+entstehen oft erst Stunden nach dem Hochladen: Ohne Untertitel wird es alle 3 Stunden erneut versucht,
+höchstens viermal; bei einem Fehler von yt-dlp stündlich, höchstens dreimal; eine fehlgeschlagene
+Zusammenfassung höchstens dreimal. Ältere Videos und alle weiteren Versuche gehen über „Video
+zusammenfassen“ am Artikel. Ohne yt-dlp holt der Job keine Transkripte; der Grund steht in den
+KI-Einstellungen und im Tooltip des Knopfs.
+
+**Zusammenfassung.** Eigene Vorlage `video-summary.txt`: vier bis sechs Kernpunkte, höchstens 150 Wörter,
+ohne Sponsoren und Aufrufe zum Abonnieren; dem Modell gehen höchstens 30.000 Zeichen Transkript zu.
+Gespeichert wird in der Tabelle `video_transcript` (Transkript bis 200.000 Zeichen, Zusammenfassung und
+Modell), nicht im Ergebnis-Speicher von FA-K.3: Die Zusammenfassung bleibt erhalten, wenn das Chat-Modell
+wechselt, und wird nicht neu bezahlt. Gelöscht wird sie mit dem Artikel. Sie ersetzt in der Liste den
+Anrisstext (Kernpunkte mit „·“ verbunden, mit Video-Symbol), weil YouTube-Beschreibungen meist aus Links
+und Werbung bestehen; im aufgeklappten Artikel steht sie oben als „Video-Zusammenfassung“, das Transkript
+lässt sich aufklappen. Bei YouTube-Artikeln ersetzt „Video zusammenfassen“ den Knopf „Zusammenfassen“, der
+nur die Beschreibung hätte. Die Aufrufe zählen zum Tageslimit.
+
 ## Startzeit
 
 Gemessen auf dem Entwicklungsrechner (Windows 11, Java 21): `java -jar target/rss-reader.jar` startet

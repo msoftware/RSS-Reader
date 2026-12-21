@@ -39,6 +39,8 @@ import type {
   SimilarArticle,
   SortOrder,
   Subscriptions,
+  VideoInfo,
+  VideoTranscript,
   WebPreview,
 } from './types';
 
@@ -74,8 +76,12 @@ export const api = {
   subscriptions: () => http.get<Subscriptions>('/subscriptions').then((r) => r.data),
   counts: () => http.get<Counts>('/counts').then((r) => r.data),
 
-  createFeed: (url: string, folderId: number | null, scraper?: ScraperConfig) =>
-    http.post<Feed>('/feeds', { url, folderId, scraper }).then((r) => r.data),
+  createFeed: (
+    url: string,
+    folderId: number | null,
+    scraper?: ScraperConfig,
+    excludeShorts?: boolean,
+  ) => http.post<Feed>('/feeds', { url, folderId, scraper, excludeShorts }).then((r) => r.data),
   webPreview: (url: string, scraper: ScraperConfig) =>
     http.post<WebPreview>('/feeds/web-preview', { url, scraper }).then((r) => r.data),
   feedSettings: (id: number) => http.get<FeedSettings>(`/feeds/${id}/settings`).then((r) => r.data),
@@ -211,6 +217,16 @@ export const api = {
     http
       .post<RankingStatus>('/ai/ranking/train', null, { timeout: AI_TIMEOUT })
       .then((r) => r.data),
+  /** Video-Zusammenfassung jetzt erzeugen; holt bei Bedarf das Transkript */
+  summarizeVideo: (id: number, again = false) =>
+    http
+      .post<VideoInfo>(`/articles/${id}/video/summary`, null, {
+        params: { again },
+        timeout: AI_TIMEOUT,
+      })
+      .then((r) => r.data),
+  videoTranscript: (id: number) =>
+    http.get<VideoTranscript>(`/articles/${id}/video/transcript`).then((r) => r.data),
   digest: (since: DigestSince, feedId: number | null, feedFolderId: number | null) =>
     http
       .post<Digest>('/ai/digest', { since, feedId, feedFolderId }, { timeout: AI_TIMEOUT })

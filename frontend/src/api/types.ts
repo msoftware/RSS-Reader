@@ -155,6 +155,8 @@ export interface ArticleListItem {
   saveFolderIds: number[];
   /** Dieselbe Meldung aus anderen Abos (FA-K.4); fehlt bei Suchtreffern */
   cluster?: ArticleCluster | null;
+  /** true: summary ist die KI-Zusammenfassung des Video-Transkripts */
+  videoSummary?: boolean;
   /** Nur bei Suchtreffern: HTML-kodiert, Fundstellen in <mark> */
   titleHighlight?: string | null;
   summaryHighlight?: string | null;
@@ -165,6 +167,24 @@ export interface Article extends ArticleListItem {
   starredAt: string | null;
   /** Erkannte Sprache als ISO-Code, null = unklar (FA-K.12) */
   language: string | null;
+  /** Nur bei YouTube-Videos: Transkript-Zusammenfassung */
+  video: VideoInfo | null;
+}
+
+/** Stand eines YouTube-Videos; status null = noch nicht bearbeitet, MISSING = keine Untertitel */
+export interface VideoInfo {
+  videoId: string;
+  status: 'OK' | 'MISSING' | 'FAILED' | null;
+  summary: string | null;
+  model: string | null;
+  summarizedAt: string | null;
+  language: string | null;
+  error: string | null;
+}
+
+export interface VideoTranscript {
+  language: string | null;
+  text: string;
 }
 
 export interface ArticlePage {
@@ -407,7 +427,8 @@ export type AiFeatureKey =
   | 'ask'
   | 'filterRules'
   | 'translation'
-  | 'readAloud';
+  | 'readAloud'
+  | 'videoSummaries';
 
 export type AiFeatures = Record<AiFeatureKey, boolean>;
 

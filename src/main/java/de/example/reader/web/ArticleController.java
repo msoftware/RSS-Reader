@@ -1,18 +1,21 @@
 package de.example.reader.web;
 
 import de.example.reader.domain.Article;
+import de.example.reader.repository.ArticleRow;
 import de.example.reader.service.ApiException;
 import de.example.reader.service.ArticleDetail;
 import de.example.reader.service.ArticlePage;
 import de.example.reader.service.ArticleQuery;
 import de.example.reader.service.ArticleService;
 import de.example.reader.service.FeedStatsService;
+import de.example.reader.video.VideoSummaryService;
 import de.example.reader.web.dto.ArticleClusterDto;
 import de.example.reader.web.dto.ArticleDto;
 import de.example.reader.web.dto.ArticleListItemDto;
 import de.example.reader.web.dto.ArticlePageDto;
 import de.example.reader.web.dto.Requests;
 import de.example.reader.web.dto.Responses;
+import de.example.reader.web.dto.VideoDto;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,6 +31,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/articles")
@@ -36,11 +40,14 @@ public class ArticleController {
     private final ArticleService articles;
     private final FeedStatsService stats;
     private final JsonMapper jsonMapper;
+    private final VideoSummaryService videos;
 
-    public ArticleController(ArticleService articles, FeedStatsService stats, JsonMapper jsonMapper) {
+    public ArticleController(ArticleService articles, FeedStatsService stats, JsonMapper jsonMapper,
+                             VideoSummaryService videos) {
         this.articles = articles;
         this.stats = stats;
         this.jsonMapper = jsonMapper;
+        this.videos = videos;
     }
 
     @GetMapping
@@ -56,9 +63,10 @@ public class ArticleController {
                                @RequestParam(required = false) Integer size) {
         ArticlePage page = articles.list(new ArticleQuery(feedId, feedFolderId, saveFolderId, starred, origin, unreadOnly,
                 includeHidden, sort, cursor, size));
+        Map<Long, String> videoSummaries = videos.summaries(page.rows().stream().map(ArticleRow::id).toList());
         List<ArticleListItemDto> items = page.rows().stream()
                 .map(r -> ArticleListItemDto.of(r, page.saveFolderIds().getOrDefault(r.id(), List.of()),
-                        ArticleClusterDto.of(page.clusters().get(r.id()))))
+                        ArticleClusterDto.of(page.clusters().get(r.id())), videoSummaries.get(r.id())))
                 .toList();
         return new ArticlePageDto(items, page.nextCursor());
     }
@@ -66,7 +74,8 @@ public class ArticleController {
     @GetMapping("/{id}")
     public ArticleDto get(@PathVariable Long id) {
         ArticleDetail detail = articles.get(id);
-        return ArticleDto.of(detail.article(), detail.saveFolderIds(), ArticleClusterDto.of(articles.clusterOf(id)));
+        return ArticleDto.of(detail.article(), detail.saveFolderIds(), ArticleClusterDto.of(articles.clusterOf(id)),
+                videos.state(detail.article()).map(VideoDto::of).orElse(null));
     }
 
     /** Lesestatus setzen (FA-4.4). Body {@code {ids, read}}; {@code read} ist standardmäßig {@code true}. */

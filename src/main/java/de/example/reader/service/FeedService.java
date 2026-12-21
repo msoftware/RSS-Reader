@@ -18,16 +18,19 @@ import de.example.reader.repository.FeedFolderRepository;
 import de.example.reader.repository.FeedRepository;
 import de.example.reader.repository.RuleRepository;
 import de.example.reader.search.IndexSyncService;
+import de.example.reader.video.YouTubeLinks;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /** Abos anlegen, ändern und abbestellen (FA-1.1 bis FA-1.6). */
 @Service
@@ -41,20 +44,22 @@ public class FeedService {
     private final HttpFetcher fetcher;
     private final FeedParser parser;
     private final FeedDiscovery discovery;
+    private final YouTubeLinks youtube;
     private final ArticleIngestService ingest;
     private final IndexSyncService indexSync;
     private final RuleRepository rules;
     private final Clock clock;
 
     public FeedService(FeedRepository feeds, FeedFolderRepository folders, ArticleRepository articles,
-                       HttpFetcher fetcher, FeedParser parser, FeedDiscovery discovery, ArticleIngestService ingest,
-                       IndexSyncService indexSync, RuleRepository rules, Clock clock) {
+                       HttpFetcher fetcher, FeedParser parser, FeedDiscovery discovery, YouTubeLinks youtube,
+                       ArticleIngestService ingest, IndexSyncService indexSync, RuleRepository rules, Clock clock) {
         this.feeds = feeds;
         this.folders = folders;
         this.articles = articles;
         this.fetcher = fetcher;
         this.parser = parser;
         this.discovery = discovery;
+        this.youtube = youtube;
         this.ingest = ingest;
         this.indexSync = indexSync;
         this.rules = rules;
@@ -66,6 +71,14 @@ public class FeedService {
      * mehreren Treffern antwortet die Methode mit 409 und der Kandidatenliste.
      */
     public Feed subscribe(String url, Long folderId) {
+        return subscribe(url, folderId, false);
+    }
+
+    /**
+     * Wie oben; YouTube-Adressen (Kanal, Playlist, Video, {@code @name}) werden zum Feed des Kanals bzw. der
+     * Playlist. Mit {@code excludeShorts} wird aus einem Kanal-Feed der Feed ohne Shorts.
+     */
+    public Feed subscribe(String url, Long folderId, boolean excludeShorts) {
         String normalized;
         try {
             normalized = UrlUtils.normalizeUserUrl(url);
@@ -74,6 +87,10 @@ public class FeedService {
         }
         if (folderId != null && !folders.existsById(folderId)) {
             throw ApiException.notFound("Feed-Ordner nicht gefunden.");
+        }
+        normalized = youTubeFeed(normalized);
+        if (excludeShorts) {
+            normalized = youtube.withoutShorts(normalized);
         }
         requireNotSubscribed(normalized);
 
@@ -92,6 +109,9 @@ public class FeedService {
                         Map.of("candidates", candidates));
             }
             feedUrl = candidates.getFirst().url();
+            if (excludeShorts) {
+                feedUrl = youtube.withoutShorts(feedUrl);
+            }
             requireNotSubscribed(feedUrl);
             response = load(feedUrl);
             if (response.permanentUrl() != null) {
@@ -107,6 +127,27 @@ public class FeedService {
             throw ApiException.unprocessable(e.getMessage());
         }
         return ingest.createFeed(feedUrl, folderId, response, parsed, now);
+    }
+
+    /**
+     * Feed-Adresse zu einer YouTube-Adresse: Kanal und Playlist direkt, ein Video über die Kanal-ID auf seiner
+     * Seite. Andere Adressen (auch {@code /@name}, dessen Seite einen Feed-Link hat) bleiben unverändert.
+     */
+    private String youTubeFeed(String url) {
+        if (!youtube.isYouTube(url)) {
+            return url;
+        }
+        Optional<String> direct = youtube.directFeedUrl(url);
+        if (direct.isPresent()) {
+            return direct.get();
+        }
+        if (youtube.videoId(url).isEmpty()) {
+            return url;
+        }
+        FetchResponse page = load(url);
+        String html = new String(page.body(), StandardCharsets.UTF_8);
+        return youtube.channelIdFromHtml(html).map(youtube::channelFeed)
+                .orElseThrow(() -> ApiException.unprocessable("Zu diesem Video wurde kein YouTube-Kanal gefunden."));
     }
 
     private FetchResponse load(String url) {

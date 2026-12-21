@@ -1,12 +1,18 @@
 <template>
-  <div class="ai-summary q-pa-sm q-mb-sm rounded-borders" data-test="ai-summary" aria-live="polite">
+  <div
+    class="ai-summary q-pa-sm q-mb-sm rounded-borders"
+    :data-test="testId ?? 'ai-summary'"
+    aria-live="polite"
+  >
     <div class="row items-center text-caption text-grey-8 q-mb-xs">
-      <q-icon name="auto_awesome" size="16px" class="q-mr-xs" />
-      <span>Zusammenfassung</span>
+      <q-icon :name="icon ?? 'auto_awesome'" size="16px" class="q-mr-xs" />
+      <span>{{ title ?? 'Zusammenfassung' }}</span>
       <q-spinner-dots v-if="state.loading" size="18px" class="q-ml-sm" />
+      <span v-else-if="hint" class="q-ml-xs">({{ hint }})</span>
       <span v-else-if="state.cached" class="q-ml-xs">(gespeichert)</span>
+      <slot name="actions" />
     </div>
-    <div v-if="state.error" class="text-negative" data-test="ai-summary-error">
+    <div v-if="state.error" class="text-negative" :data-test="(testId ?? 'ai-summary') + '-error'">
       {{ state.error }}
     </div>
     <template v-else>
@@ -33,7 +39,14 @@ import { computed } from 'vue';
 import type { SummaryState } from '@/stores/ai';
 import { parseSummary } from '@/utils/summary';
 
-const props = defineProps<{ state: SummaryState }>();
+const props = defineProps<{
+  state: SummaryState;
+  title?: string;
+  icon?: string;
+  /** Ersetzt „(gespeichert)“ */
+  hint?: string | undefined;
+  testId?: string;
+}>();
 
 const blocks = computed(() => parseSummary(props.state.text));
 const bullets = computed(() => blocks.value.filter((b) => b.bullet));

@@ -59,7 +59,7 @@ public class FeedController {
         if (request.scraper() != null) {
             return toDto(webFeeds.subscribe(request.url(), request.folderId(), request.scraper()));
         }
-        return toDto(feeds.subscribe(request.url(), request.folderId()));
+        return toDto(feeds.subscribe(request.url(), request.folderId(), Boolean.TRUE.equals(request.excludeShorts())));
     }
 
     /** Vorschau eines Web-Feeds aus URL und Selektoren (FA-E.5.2). */

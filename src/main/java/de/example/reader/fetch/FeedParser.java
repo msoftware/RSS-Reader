@@ -213,6 +213,30 @@ public class FeedParser {
         if (description != null && description.getValue() != null) {
             return asHtml(description);
         }
+        return mediaDescription(entry);
+    }
+
+    /** Beschreibung aus Media RSS ({@code media:group/media:description}), z. B. bei YouTube-Feeds. */
+    private static String mediaDescription(SyndEntry entry) {
+        try {
+            if (!(entry.getModule(MediaModule.URI) instanceof MediaEntryModule media)) {
+                return null;
+            }
+            List<Metadata> candidates = new ArrayList<>();
+            candidates.add(media.getMetadata());
+            for (MediaGroup group : media.getMediaGroups()) {
+                candidates.add(group.getMetadata());
+            }
+            for (Metadata metadata : candidates) {
+                if (metadata != null && metadata.getDescription() != null && !metadata.getDescription().isBlank()) {
+                    String text = metadata.getDescription().strip();
+                    return "html".equalsIgnoreCase(metadata.getDescriptionType()) ? text
+                            : Entities.escape(text).replace("\n", "<br>");
+                }
+            }
+        } catch (RuntimeException e) {
+            // Defekte Media-RSS-Angaben sind kein Grund, den Artikel zu verwerfen
+        }
         return null;
     }
 

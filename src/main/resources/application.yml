@@ -22,6 +22,16 @@ reader:
     check-interval: 60s
   retention:
     cron: "0 30 3 * * *"
+  # YouTube: Transkripte neuer Videos mit yt-dlp holen und zusammenfassen (Schalter in den KI-Einstellungen)
+  video:
+    # Programm und feste Argumente, z. B. [C:/Tools/yt-dlp.exe] oder [python, -m, yt_dlp]
+    yt-dlp-command: [yt-dlp]
+    # Untertitel-Sprachen; .*-orig ist die automatische Spur in der gesprochenen Sprache
+    sub-langs: ".*-orig,de,en"
+    timeout: 2m
+    max-age: 3d
+    batch-size: 3
+    interval: 2m
 
 spring:
   application:

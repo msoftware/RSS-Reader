@@ -86,7 +86,8 @@ public class AiSettingsService {
                         feature(v, "embeddings"), feature(v, "summary"), feature(v, "duplicates"),
                         feature(v, "semanticSearch"), feature(v, "similar"), feature(v, "folderSuggestions"),
                         feature(v, "digest"), feature(v, "ranking"), feature(v, "ask"), feature(v, "filterRules"),
-                        feature(v, "translation"), feature(v, "readAloud")),
+                        feature(v, "translation"), feature(v, "readAloud"),
+                        feature(v, "videoSummaries")),
                 v.get(AUTH_ERROR));
     }
 
@@ -132,6 +133,7 @@ public class AiSettingsService {
         put(FEATURE + "filterRules", Boolean.toString(features.filterRules()));
         put(FEATURE + "translation", Boolean.toString(features.translation()));
         put(FEATURE + "readAloud", Boolean.toString(features.readAloud()));
+        put(FEATURE + "videoSummaries", Boolean.toString(features.videoSummaries()));
         putSecret(CHAT_KEY, u.chatApiKey());
         putSecret(EMB_KEY, u.embeddingApiKey());
         // Nach 401/403 bleibt die KI aus, bis der Nutzer die Einstellungen ändert (Abschnitt 9, Sicherheit)

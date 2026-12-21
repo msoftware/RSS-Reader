@@ -1,6 +1,7 @@
 package de.example.reader.web.dto;
 
 import de.example.reader.domain.ArticleOrigin;
+import de.example.reader.fetch.TextUtils;
 import de.example.reader.repository.ArticleRow;
 
 import java.time.Instant;
@@ -25,15 +26,37 @@ public record ArticleListItemDto(
         ArticleOrigin origin,
         boolean fetchFailed,
         List<Long> saveFolderIds,
-        ArticleClusterDto cluster) {
+        ArticleClusterDto cluster,
+        /* true: summary ist die Zusammenfassung des Video-Transkripts */
+        boolean videoSummary) {
 
     public static ArticleListItemDto of(ArticleRow row, List<Long> saveFolderIds) {
         return of(row, saveFolderIds, null);
     }
 
     public static ArticleListItemDto of(ArticleRow row, List<Long> saveFolderIds, ArticleClusterDto cluster) {
+        return of(row, saveFolderIds, cluster, null);
+    }
+
+    /** Mit {@code videoSummary} ersetzt die Zusammenfassung des Videos den Anrisstext. */
+    public static ArticleListItemDto of(ArticleRow row, List<Long> saveFolderIds, ArticleClusterDto cluster,
+                                        String videoSummary) {
+        String summary = videoSummary == null ? row.summary() : teaser(videoSummary);
         return new ArticleListItemDto(row.id(), row.feedId(), row.feedTitle(), row.title(), row.link(), row.author(),
-                row.summary(), row.imageUrl(), row.publishedAt(), row.read(), row.starred(), row.hidden(),
-                row.readingTimeMinutes(), row.videoDurationSeconds(), row.origin(), row.fetchFailed(), saveFolderIds, cluster);
+                summary, row.imageUrl(), row.publishedAt(), row.read(), row.starred(), row.hidden(),
+                row.readingTimeMinutes(), row.videoDurationSeconds(), row.origin(), row.fetchFailed(), saveFolderIds, cluster,
+                videoSummary != null);
+    }
+
+    /** Kernpunkte als Fließtext: ohne Spiegelstriche und Fettschrift, getrennt durch „ · “. */
+    static String teaser(String summary) {
+        StringBuilder sb = new StringBuilder();
+        for (String line : summary.split("\\R")) {
+            String text = line.strip().replaceFirst("^[-*•]\\s*", "").replace("**", "").strip();
+            if (!text.isEmpty()) {
+                sb.append(sb.isEmpty() ? "" : " · ").append(text);
+            }
+        }
+        return TextUtils.truncateAtWord(sb.toString(), 500);
     }
 }

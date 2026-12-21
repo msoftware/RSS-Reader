@@ -30,7 +30,16 @@
             v-html="article.titleHighlight"
           ></span>
           <span v-else class="article-title">{{ article.title || '(ohne Titel)' }}</span>
-          <span v-if="article.summary" class="text-grey-7"> – {{ article.summary }}</span>
+          <span v-if="article.summary" class="text-grey-7">
+            –
+            <q-icon
+              v-if="article.videoSummary"
+              name="smart_display"
+              size="14px"
+              aria-label="KI-Zusammenfassung des Videos"
+            />
+            {{ article.summary }}</span
+          >
         </div>
       </q-item-section>
       <q-item-section side class="q-pl-sm">

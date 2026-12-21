@@ -26,6 +26,10 @@ const child = spawn(
     // Embeddings für die KI-Tests schnell berechnen (Abschnitt 9)
     '--reader.ai.initial-delay=1s',
     '--reader.ai.embedding-interval=2s',
+    // YouTube-Transkripte kommen von einem Ersatz für yt-dlp
+    `--reader.video.yt-dlp-command=node,${path.resolve(here, 'fake-yt-dlp.mjs')}`,
+    '--reader.video.initial-delay=1s',
+    '--reader.video.interval=2s',
   ],
   { stdio: 'inherit' },
 );

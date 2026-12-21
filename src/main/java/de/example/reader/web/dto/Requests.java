@@ -15,8 +15,9 @@ public final class Requests {
     }
 
     /** Mit {@code scraper} entsteht ein Web-Feed für eine Seite ohne RSS (FA-E.5.1). */
+    /** Mit {@code excludeShorts} wird ein YouTube-Kanal ohne Shorts abonniert. */
     public record CreateFeed(@NotBlank(message = "Bitte eine Adresse angeben.") String url, Long folderId,
-                             ScraperConfig scraper) {
+                             ScraperConfig scraper, Boolean excludeShorts) {
     }
 
     public record WebPreview(@NotBlank(message = "Bitte eine Adresse angeben.") String url, ScraperConfig scraper) {

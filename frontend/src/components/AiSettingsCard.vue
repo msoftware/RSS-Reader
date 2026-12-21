@@ -186,6 +186,14 @@
           Dubletten, Suche nach Bedeutung, ähnliche Artikel, Ordnervorschläge und „Wichtig für dich“
           brauchen Embeddings. Lesesignale für „Wichtig für dich“ bleiben auf diesem Rechner.
           Vorlesen nutzt die Stimmen des Browsers und funktioniert auch ohne Anbieter.
+          YouTube-Transkripte holt das Programm yt-dlp, das separat installiert sein muss.
+        </div>
+        <div
+          v-if="form.features.videoSummaries && videoReason"
+          class="text-caption text-orange-10"
+          data-test="ai-video-reason"
+        >
+          {{ videoReason }}
         </div>
 
         <q-expansion-item dense dense-toggle label="Weitere Einstellungen" class="q-mt-sm">
@@ -363,6 +371,11 @@ const FEATURES: { key: AiFeatureKey; label: string; vector: boolean }[] = [
   { key: 'filterRules', label: 'KI-Bedingungen in Regeln', vector: false },
   { key: 'translation', label: 'Übersetzen fremdsprachiger Artikel', vector: false },
   { key: 'readAloud', label: 'Vorlesen (im Browser)', vector: false },
+  {
+    key: 'videoSummaries',
+    label: 'Neue YouTube-Videos aus dem Transkript zusammenfassen',
+    vector: false,
+  },
 ];
 
 const $q = useQuasar();
@@ -396,7 +409,13 @@ const form = ref<AiSettingsUpdate>({
     filterRules: false,
     translation: false,
     readAloud: false,
+    videoSummaries: false,
   },
+});
+/** Warum Video-Zusammenfassungen nicht laufen, z. B. weil yt-dlp fehlt */
+const videoReason = computed(() => {
+  const reason = ai.status?.features.videoSummaries?.reason ?? null;
+  return reason && !reason.includes('ausgeschaltet') ? reason : null;
 });
 const training = ref(false);
 

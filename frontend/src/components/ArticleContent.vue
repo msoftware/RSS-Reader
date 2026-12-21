@@ -26,7 +26,7 @@
         :label="article.read ? 'Als ungelesen markieren' : 'Als gelesen markieren'"
         @click.stop="articles.toggleRead(article.id)"
       />
-      <div v-if="summaryFeature.shown && !summary">
+      <div v-if="summaryFeature.shown && !summary && !videoMode">
         <q-btn
           flat
           dense
@@ -39,6 +39,32 @@
         />
         <q-tooltip>{{ summaryFeature.reason ?? 'Kernpunkte mit KI zusammenfassen (z)' }}</q-tooltip>
       </div>
+      <div v-if="videoMode && !video?.summary">
+        <q-btn
+          flat
+          dense
+          no-caps
+          icon="smart_display"
+          label="Video zusammenfassen"
+          :loading="videoBusy"
+          :disable="!videoFeature.available"
+          data-test="video-summarize"
+          @click.stop="summarizeVideo()"
+        />
+        <q-tooltip>
+          {{ videoFeature.reason ?? 'Transkript holen und mit KI zusammenfassen' }}
+        </q-tooltip>
+      </div>
+      <q-btn
+        v-if="videoMode && video?.status === 'OK'"
+        flat
+        dense
+        no-caps
+        icon="subtitles"
+        :label="transcriptShown ? 'Transkript ausblenden' : 'Transkript'"
+        data-test="video-transcript"
+        @click.stop="toggleTranscript()"
+      />
       <q-btn
         v-if="translation?.shown"
         flat
@@ -140,6 +166,26 @@
       <template #avatar><q-icon name="warning" color="orange-9" /></template>
       Die Seite ließ sich beim Speichern nicht laden. „Erneut laden“ versucht es noch einmal.
     </q-banner>
+    <AiSummary
+      v-if="videoState"
+      :state="videoState"
+      title="Video-Zusammenfassung"
+      icon="smart_display"
+      :hint="video?.summary && !videoBusy ? 'aus dem Transkript' : undefined"
+      test-id="video-summary"
+    />
+    <div
+      v-if="transcriptShown"
+      class="video-transcript q-pa-sm q-mb-sm rounded-borders text-body2"
+      data-test="video-transcript-text"
+    >
+      <div class="text-caption text-grey-8 q-mb-xs">
+        Transkript{{ transcript?.language ? ` (${transcript.language})` : '' }}
+      </div>
+      <div v-if="transcriptError" class="text-negative">{{ transcriptError }}</div>
+      <q-spinner-dots v-else-if="!transcript" size="18px" />
+      <template v-else>{{ transcript.text }}</template>
+    </div>
     <AiSummary v-if="summary" :state="summary" />
     <div
       v-if="translation?.shown"
@@ -200,10 +246,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useQuasar } from 'quasar';
-import type { ArticleListItem } from '@/api/types';
+import type { ArticleListItem, VideoTranscript } from '@/api/types';
+import { api } from '@/api/api';
 import { useArticlesStore } from '@/stores/articles';
 import { useArticleActions } from '@/composables/useArticleActions';
-import { useAiStore } from '@/stores/ai';
+import { useAiStore, type SummaryState } from '@/stores/ai';
 import AiSummary from '@/components/AiSummary.vue';
 import SimilarArticles from '@/components/SimilarArticles.vue';
 import { useReadAloud } from '@/composables/useReadAloud';
@@ -220,6 +267,65 @@ const ai = useAiStore();
 const summaryFeature = computed(() => ai.feature('summary'));
 const similarFeature = computed(() => ai.feature('similar'));
 const summary = computed(() => ai.summaries[props.article.id]);
+
+// YouTube: Zusammenfassung des Transkripts, im Hintergrund oder auf Knopfdruck
+const videoFeature = computed(() => ai.feature('videoSummaries'));
+const video = computed(() => detail.value?.video ?? null);
+const videoMode = computed(() => !!video.value && videoFeature.value.shown);
+const videoBusy = ref(false);
+const videoError = ref<string | null>(null);
+const videoState = computed<SummaryState | null>(() => {
+  const v = video.value;
+  if (!videoMode.value || !v) {
+    return null;
+  }
+  if (videoBusy.value) {
+    return { text: '', loading: true, error: null, cached: false };
+  }
+  if (videoError.value) {
+    return { text: '', loading: false, error: videoError.value, cached: false };
+  }
+  if (v.summary) {
+    return { text: v.summary, loading: false, error: null, cached: true };
+  }
+  if (v.status && v.error) {
+    return { text: '', loading: false, error: v.error, cached: false };
+  }
+  return null;
+});
+const transcriptShown = ref(false);
+const transcript = ref<VideoTranscript | null>(null);
+const transcriptError = ref<string | null>(null);
+
+async function summarizeVideo(again = false) {
+  const id = props.article.id;
+  videoBusy.value = true;
+  videoError.value = null;
+  try {
+    const result = await api.summarizeVideo(id, again);
+    const d = articles.details[id];
+    if (d) {
+      d.video = result;
+    }
+  } catch (error) {
+    videoError.value = (error as Error).message;
+  } finally {
+    videoBusy.value = false;
+  }
+}
+
+async function toggleTranscript() {
+  transcriptShown.value = !transcriptShown.value;
+  if (!transcriptShown.value || transcript.value) {
+    return;
+  }
+  transcriptError.value = null;
+  try {
+    transcript.value = await api.videoTranscript(props.article.id);
+  } catch (error) {
+    transcriptError.value = (error as Error).message;
+  }
+}
 
 // Übersetzung (FA-K.12): nur bei erkannter fremder Sprache
 const translationFeature = computed(() => ai.feature('translation'));
@@ -351,5 +457,14 @@ function removePage() {
 }
 .pre-line {
   white-space: pre-line;
+}
+.video-transcript {
+  max-height: 320px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.03);
+  border-left: 3px solid #9a9996;
+}
+.body--dark .video-transcript {
+  background: rgba(255, 255, 255, 0.05);
 }
 </style>
