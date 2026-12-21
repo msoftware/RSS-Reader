@@ -23,6 +23,8 @@ export type ArticleView =
       feedFolderId?: number;
       unreadOnly?: boolean;
       starred?: boolean;
+      /** Auch nach Bedeutung suchen (FA-K.5) */
+      semantic?: boolean;
     };
 
 export interface ListOptions {
@@ -123,6 +125,7 @@ export const useArticlesStore = defineStore('articles', () => {
         ...(currentView.feedFolderId ? { feedFolderId: currentView.feedFolderId } : {}),
         ...(currentView.unreadOnly ? { unreadOnly: true } : {}),
         ...(currentView.starred ? { starred: true } : {}),
+        ...(currentView.semantic ? { mode: 'hybrid' as const } : {}),
       });
       return {
         items: result.items,
@@ -249,6 +252,28 @@ export const useArticlesStore = defineStore('articles', () => {
       subscriptions.applyPagesDelta(-1);
     }
     markReadQueue().add(id);
+    markClusterRead(item);
+  }
+
+  /** Wird eine gebündelte Meldung gelesen, gelten alle ihre Artikel als gelesen (FA-K.4). */
+  function markClusterRead(item: ArticleListItem) {
+    for (const source of item.cluster?.sources ?? []) {
+      if (source.read) {
+        continue;
+      }
+      source.read = true;
+      const listed = find(source.id);
+      if (listed?.read) {
+        continue;
+      }
+      if (listed) {
+        updateLocal(source.id, { read: true });
+      }
+      if (!listed?.hidden) {
+        subscriptions.applyReadDelta(source.feedId, -1);
+      }
+      markReadQueue().add(source.id);
+    }
   }
 
   /** Automatisches Markieren beim Scrollen; nicht für ausgenommene Artikel (FA-4.5). */

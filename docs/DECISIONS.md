@@ -177,7 +177,8 @@ in Blöcken zu 500 und ändert sie per Massen-Update. Benachrichtigungen werden 
 nur dafür gelten. Wird ein Speicherordner gelöscht, entfällt die Aktion „dort speichern“ (die Regel
 bleibt). Beides löst die Datenbank über Fremdschlüssel bzw. eine gezielte Löschabfrage.
 
-**KI-Bedingung (FA-E.2.8)** fehlt, solange Abschnitt 9 nicht umgesetzt ist.
+**KI-Bedingung (FA-E.2.8)** fehlt: Sie baut auf den KI-Filterregeln aus FA-K.11 (Stufe 3) auf, die nicht
+umgesetzt sind.
 
 ## Benachrichtigungen (Abschnitt 10.3)
 
@@ -338,6 +339,91 @@ viele schon abbestellt sind.
 **Diagramm.** Statt Chart.js zeichnet eine kleine eigene SVG-Komponente die Balken: Für ein
 Säulendiagramm mit einer Reihe lohnt keine weitere Abhängigkeit. Es zeigt 30 Tage über alle Abos oder
 einen Feed-Ordner, mit Tooltip je Tag und einer Tabelle für Screenreader.
+
+## KI-Erweiterungen (Abschnitt 9)
+
+**Umfang.** Umgesetzt sind die Meilensteine 8 bis 10: Anbindung, Stufe 1 (FA-K.1 bis FA-K.4) und
+Stufe 2 (FA-K.5 bis FA-K.8). Stufe 3 (FA-K.9 bis FA-K.13: Ranking, Fragen, KI-Filterregeln,
+Übersetzung, Vorlesen) ist „Kann“ und fehlt, ebenso ihre Tabellen (`ReadingSignal`, `FilterRule`) und
+Endpunkte (`/translation`, `/ask`, `/filter-rules`, `/signals`, `sort=relevance`). FA-K.1 („Volltext
+laden“) gibt es seit Abschnitt 10.6 je Abo und ohne KI.
+
+**Eigener Client statt Spring AI.** `OpenAiCompatibleClient` nutzt `RestClient` mit dem JDK-HttpClient
+und spricht nur `GET /models`, `POST /chat/completions` (auch gestreamt) und `POST /embeddings`. Basis-URL,
+Schlüssel und Modelle kommen bei jedem Aufruf aus den Einstellungen, ein Neustart ist dafür nicht
+nötig. Weiterleitungen folgt der Client nicht, damit der Schlüssel nur an die eingetragene Adresse
+geht. 429 und 5xx wiederholt er zweimal (1 s, 2 s, oder `Retry-After`, höchstens 30 s). Fehlermeldungen
+des Anbieters werden gekürzt und um den Schlüssel bereinigt, bevor sie in Logs oder Antworten landen.
+
+**Ein Nadelöhr.** Alle Aufrufe laufen über `AiGateway`. Es prüft Hauptschalter, Modell, Tageslimit und
+den Zustand des Endpunkts. 401 und 403 schalten alle KI-Funktionen ab, bis die Einstellungen gespeichert
+werden; die Oberfläche nennt den Grund. Nach einem Netzwerkfehler oder Timeout sind die Knöpfe zwei
+Minuten lang ausgegraut, damit nicht jede Aktion erneut auf den Timeout wartet; Speichern der
+Einstellungen hebt das sofort auf. Gezählt wird jeder Chat-Aufruf, auch ein fehlgeschlagener, weil auch
+er beim Anbieter Kosten verursachen kann. Das Tageslimit gilt bis Mitternacht in der Zeitzone des
+Servers.
+
+**Einstellungen.** Basis-URLs müssen `https` sein, außer für `localhost`, `127.0.0.1` und `::1`. Die
+API-Schlüssel liegen wie die ntfy-Zugangsdaten AES-GCM-verschlüsselt in `setting`; die API gibt nur
+„gesetzt“ und die letzten vier Zeichen zurück. Ohne eigenen Embedding-Endpunkt gelten Adresse und
+Schlüssel des Chats. Die Funktionen, die Embeddings brauchen (FA-K.4 bis FA-K.7), sind nur zusammen mit
+FA-K.2 schaltbar. Der Hinweis beim Einschalten nennt den Host, an den Artikeltexte gehen.
+
+**Vektorindex.** `ArticleEmbedding` ist eine eigene indizierte Entität mit Kopien von `feedId` und
+`publishedAt` als Filterfeldern; so bleibt der Volltextindex der Artikel unverändert. Das Vektorfeld wird
+programmatisch über einen `HibernateOrmSearchMappingConfigurer` angelegt, weil die Dimension aus den
+Einstellungen kommt und Hibernate Search sie beim Start festlegt. Der Index heißt
+`article_vector_<Dimension>`: Nach einer Änderung der Dimension und einem Neustart entsteht ein frischer
+Index, und der alte stört nicht. Bis zum Neustart sind die Vektor-Funktionen aus und die Oberfläche zeigt
+„Neustart erforderlich“. Vektoren werden normiert gespeichert und mit `DOT_PRODUCT` verglichen; Vektoren
+falscher Länge kommen nicht in den Index. Lese-, Stern- und Ausblende-Filter prüft die Datenbank nach der
+Vektorsuche, weil sie sich zu oft ändern, um sie im Vektorindex aktuell zu halten.
+
+**Embedding-Job.** Alle 30 Sekunden bis zu 50 Anfragen mit je 32 Artikeln, neueste zuerst. Liefert das
+Modell eine andere Länge als eingestellt, hält der Job an und meldet die richtige Länge. Ändern sich
+Modell oder Dimension, rechnet er alle Artikel neu und ersetzt die alten Vektoren nach und nach; bis
+dahin zählen sie nicht.
+
+**Dubletten.** Ein neuer Vektor wird mit den 10 nächsten aus anderen Abos innerhalb von 48 Stunden
+verglichen. Ab der Schwelle tritt der Artikel dem Cluster des Treffers bei, sonst entsteht ein neuer. Je
+Abo steht höchstens ein Artikel in einem Cluster. Leitartikel ist der älteste. Die Liste blendet die
+anderen Artikel aus, wenn ihr Leitartikel in derselben Ansicht steht: In „Alle Artikel“ erscheint die
+Meldung einmal mit „+2 Quellen“, in der Ansicht eines einzelnen Abos dessen eigener Artikel. Im Filter
+„Ungelesen“ gilt das nur, solange der Leitartikel ungelesen ist; sonst wären ungelesene Dubletten
+gezählt, aber nirgends zu sehen. Liest man den Leitartikel in der Oberfläche, markiert sie die anderen
+Artikel des Clusters mit. „Alle als gelesen markieren“ gilt weiter nur für die gewählte Ansicht. Die
+Suche zeigt alle Artikel eines Clusters einzeln.
+
+**Zusammenfassung.** `GET /api/ai/articles/{id}/summary` liefert mit `Accept: text/event-stream` einen
+SSE-Stream mit den Ereignissen `delta`, `done` und `failure` (nicht `error`, weil `EventSource` dieses
+Ereignis selbst für Verbindungsabbrüche auslöst), sonst die gespeicherte Zusammenfassung als JSON oder
+`204`. Eingabe sind höchstens 12.000 Zeichen Text, Ausgabe höchstens 400 Tokens. Die Oberfläche rendert
+nur Aufzählungen und Fettdruck, ohne HTML.
+
+**Ergebnisspeicher.** Chat-Ergebnisse liegen in `ai_result` mit einem SHA-256 über Prompt-Vorlagen,
+Sprache und Eingabe. Eine geänderte Vorlage oder Sprache erzeugt also ein neues Ergebnis. Ergebnisse
+ohne Artikel (Digests) löscht der Aufbewahrungslauf nach 30 Tagen, den Verbrauchszähler nach 400 Tagen.
+
+**Prompts** liegen unter `src/main/resources/prompts/`. Artikeltexte stehen in `<article>`-Tags; ein
+`<article` oder `</article` im Text wird entschärft, damit ein Artikel den Rahmen nicht schließen kann.
+
+**Suche nach Bedeutung.** Reciprocal Rank Fusion (k = 60) über die ersten 200 Volltexttreffer und die
+50 nächsten Vektoren. Reine Vektor-Treffer brauchen eine Ähnlichkeit von mindestens 0,25 und mindestens
+75 % der des besten Treffers, sonst fände die Suche immer 50 Artikel, auch völlig unpassende. Die
+Suchvektoren der letzten 100 Anfragen bleiben im Speicher, damit Blättern nichts kostet. Ist der
+Endpunkt nicht erreichbar, antwortet die Suche mit Volltexttreffern und `mode=fulltext`.
+
+**Ähnliche Artikel und Ordnervorschläge.** Ähnliche Artikel brauchen eine Ähnlichkeit von mindestens
+0,5 und kommen nicht aus demselben Cluster. Ordnervorschläge vergleichen mit dem Mittelwert von
+bis zu 200 Artikeln eines Ordners (mindestens 0,3) und lassen Ordner aus, in denen der Artikel schon
+liegt.
+
+**Digest.** Bis zu 100 ungelesene Artikel der Ansicht, neueste zuerst, werden vorab gierig nach
+Ähnlichkeit zum Gruppen-Mittelwert gruppiert (ab 0,6, höchstens 15 Gruppen). Das Modell bekommt die
+Gruppen mit Titel und Anfang des Textes und darf sie zusammenlegen; Artikel ohne Vektor stehen
+einzeln. Die Antwort wird gegen ein JSON-Schema geprüft und bei einem Fehler einmal neu
+angefordert. Unbekannte IDs fallen weg. „Abgedeckte Artikel als gelesen markieren“ nimmt nur die IDs aus
+den Themen.
 
 ## Startzeit
 

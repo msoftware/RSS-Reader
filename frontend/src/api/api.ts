@@ -1,14 +1,22 @@
 import { http } from './client';
 import type {
+  AiSettings,
+  AiSettingsUpdate,
+  AiStatus,
+  AiSummary,
+  AiTestResult,
   Article,
   ArticlePage,
   Counts,
   DailyCount,
+  Digest,
+  DigestSince,
   Feed,
   FeedFolder,
   FeedSettings,
   FeedSettingsPreview,
   FeedStat,
+  FolderSuggestion,
   NotificationSettings,
   NotificationSettingsUpdate,
   NotificationTestResult,
@@ -20,8 +28,10 @@ import type {
   SaveFolder,
   SavedPage,
   ScraperConfig,
+  SearchMode,
   SearchResult,
   Settings,
+  SimilarArticle,
   SortOrder,
   Subscriptions,
   WebPreview,
@@ -49,7 +59,11 @@ export interface SearchParams {
   sort?: 'relevance' | 'newest';
   page?: number;
   size?: number;
+  mode?: SearchMode;
 }
+
+/** Digest und Verbindungstest können länger dauern als normale Aufrufe. */
+const AI_TIMEOUT = 180_000;
 
 export const api = {
   subscriptions: () => http.get<Subscriptions>('/subscriptions').then((r) => r.data),
@@ -159,7 +173,68 @@ export const api = {
     http.put<NotificationSettings>('/notifications/settings', update).then((r) => r.data),
   testNotification: () =>
     http.post<NotificationTestResult>('/notifications/test').then((r) => r.data),
+
+  aiSettings: () => http.get<AiSettings>('/ai/settings').then((r) => r.data),
+  updateAiSettings: (update: AiSettingsUpdate) =>
+    http.put<AiSettings>('/ai/settings', update).then((r) => r.data),
+  aiStatus: () => http.get<AiStatus>('/ai/status').then((r) => r.data),
+  aiTest: () =>
+    http.post<AiTestResult>('/ai/test', null, { timeout: AI_TIMEOUT }).then((r) => r.data),
+  aiModels: (endpoint: 'chat' | 'embedding') =>
+    http.get<string[]>('/ai/models', { params: { endpoint } }).then((r) => r.data),
+  /** Gespeicherte Zusammenfassung ohne neuen Aufruf; null, wenn es keine gibt */
+  cachedSummary: (id: number) =>
+    http
+      .get<AiSummary | ''>(`/ai/articles/${id}/summary`)
+      .then((r) => (r.status === 204 || !r.data ? null : r.data)),
+  similarArticles: (id: number) =>
+    http.get<SimilarArticle[]>(`/ai/articles/${id}/similar`).then((r) => r.data),
+  folderSuggestions: (id: number) =>
+    http.get<FolderSuggestion[]>(`/ai/articles/${id}/folder-suggestions`).then((r) => r.data),
+  digest: (since: DigestSince, feedId: number | null, feedFolderId: number | null) =>
+    http
+      .post<Digest>('/ai/digest', { since, feedId, feedFolderId }, { timeout: AI_TIMEOUT })
+      .then((r) => r.data),
 };
+
+export interface SummaryStreamHandlers {
+  onDelta: (text: string) => void;
+  onDone: (summary: AiSummary) => void;
+  onFailure: (message: string) => void;
+}
+
+/**
+ * Zusammenfassung als Server-Sent Events (FA-K.3). Liefert eine Funktion zum Abbrechen. Der Stream wird
+ * nach dem Ende geschlossen, sonst würde der Browser ihn neu verbinden.
+ */
+export function streamSummary(id: number, handlers: SummaryStreamHandlers): () => void {
+  const source = new EventSource(`/api/ai/articles/${id}/summary`);
+  let finished = false;
+  const finish = () => {
+    finished = true;
+    source.close();
+  };
+  source.addEventListener('delta', (event) => {
+    handlers.onDelta((JSON.parse((event as MessageEvent<string>).data) as { text: string }).text);
+  });
+  source.addEventListener('done', (event) => {
+    finish();
+    handlers.onDone(JSON.parse((event as MessageEvent<string>).data) as AiSummary);
+  });
+  source.addEventListener('failure', (event) => {
+    finish();
+    handlers.onFailure(
+      (JSON.parse((event as MessageEvent<string>).data) as { message: string }).message,
+    );
+  });
+  source.onerror = () => {
+    if (!finished) {
+      finish();
+      handlers.onFailure('Die Verbindung zum Server ist abgebrochen.');
+    }
+  };
+  return finish;
+}
 
 /** Sendet IDs beim Verlassen der Seite per sendBeacon (FA-4.4). */
 export function beaconMarkRead(ids: number[]): boolean {

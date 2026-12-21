@@ -113,6 +113,10 @@ public class Article {
     @Column(name = "hidden_by_rule_id")
     private Long hiddenByRuleId;
 
+    /** Dubletten-Cluster aus FA-K.4, sonst {@code null}. */
+    @Column(name = "cluster_id")
+    private Long clusterId;
+
     /** Unveränderter Inhalt aus dem Feed, falls Einstellungen des Abos ihn verändert haben (FA-E.6.4). */
     @Lob
     @Basic(fetch = FetchType.LAZY)
@@ -306,6 +310,14 @@ public class Article {
 
     public boolean isHidden() {
         return hidden;
+    }
+
+    public Long getClusterId() {
+        return clusterId;
+    }
+
+    public void setClusterId(Long clusterId) {
+        this.clusterId = clusterId;
     }
 
     public Long getHiddenByRuleId() {

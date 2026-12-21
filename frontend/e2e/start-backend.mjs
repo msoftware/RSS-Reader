@@ -23,6 +23,9 @@ const child = spawn(
     `--server.port=${port}`,
     `--reader.data-dir=${dataDir}`,
     '--reader.fetch.scheduler-enabled=false',
+    // Embeddings für die KI-Tests schnell berechnen (Abschnitt 9)
+    '--reader.ai.initial-delay=1s',
+    '--reader.ai.embedding-interval=2s',
   ],
   { stdio: 'inherit' },
 );

@@ -1,5 +1,7 @@
 package de.example.reader.service;
 
+import de.example.reader.repository.AiResultRepository;
+import de.example.reader.repository.AiUsageRepository;
 import de.example.reader.repository.ArticleRepository;
 import de.example.reader.repository.NotificationLogRepository;
 import de.example.reader.search.IndexSyncService;
@@ -29,18 +31,22 @@ public class RetentionService {
     private final SettingsService settings;
     private final IndexSyncService indexSync;
     private final FeedStatsService stats;
+    private final AiResultRepository aiResults;
+    private final AiUsageRepository aiUsage;
     private final Clock clock;
     private final int keepPerFeed;
 
     public RetentionService(ArticleRepository articles, NotificationLogRepository notificationLogs,
                             SettingsService settings, IndexSyncService indexSync, FeedStatsService stats,
-                            Clock clock,
+                            AiResultRepository aiResults, AiUsageRepository aiUsage, Clock clock,
                             @Value("${reader.retention.keep-per-feed:200}") int keepPerFeed) {
         this.articles = articles;
         this.notificationLogs = notificationLogs;
         this.settings = settings;
         this.indexSync = indexSync;
         this.stats = stats;
+        this.aiResults = aiResults;
+        this.aiUsage = aiUsage;
         this.clock = clock;
         this.keepPerFeed = keepPerFeed;
     }
@@ -64,6 +70,9 @@ public class RetentionService {
         // Benachrichtigungs-Log: 30 Tage reichen für Drosselung und Fehlersuche
         notificationLogs.deleteOlderThan(clock.instant().minus(Duration.ofDays(30)));
         stats.cleanup();
+        // Digests ohne Artikelbezug: 30 Tage; KI-Verbrauch: gut ein Jahr
+        aiResults.deleteUnattachedOlderThan(clock.instant().minus(Duration.ofDays(30)));
+        aiUsage.deleteOlderThan(java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneId.systemDefault()).minusDays(400));
         List<Long> ids = articles.findExpiredIds(cutoff, keep);
         int deleted = 0;
         for (int i = 0; i < ids.size(); i += 1000) {

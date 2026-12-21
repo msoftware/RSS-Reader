@@ -29,6 +29,9 @@
               · {{ relativeDate(article.publishedAt) }}
               <q-tooltip>{{ absoluteDate(article.publishedAt) }}</q-tooltip>
             </span>
+            <template v-if="article.cluster?.sources.length">
+              · <ClusterBadge :cluster="article.cluster" />
+            </template>
             <span v-if="length" class="text-no-wrap" data-test="article-length">
               ·
               <q-icon :name="length.icon" size="14px" style="vertical-align: -2px" />
@@ -111,6 +114,7 @@ import { useArticleActions } from '@/composables/useArticleActions';
 import { absoluteDate, relativeDate } from '@/utils/date';
 import { lengthInfo } from '@/utils/length';
 import ArticleContent from './ArticleContent.vue';
+import ClusterBadge from './ClusterBadge.vue';
 
 const props = defineProps<{ article: ArticleListItem; open: boolean }>();
 const emit = defineEmits<{ toggle: [id: number]; select: [id: number] }>();

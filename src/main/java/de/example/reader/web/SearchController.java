@@ -30,15 +30,16 @@ public class SearchController {
                                   @RequestParam(defaultValue = "false") boolean starred,
                                   @RequestParam(defaultValue = "relevance") String sort,
                                   @RequestParam(defaultValue = "0") Integer page,
-                                  @RequestParam(required = false) Integer size) {
+                                  @RequestParam(required = false) Integer size,
+                                  @RequestParam(defaultValue = SearchQuery.FULLTEXT) String mode) {
         SearchResultPage result = search.search(new SearchQuery(q, feedId, feedFolderId, unreadOnly, starred, sort,
-                page, size));
+                page, size, mode));
         List<SearchHitDto> items = result.hits().stream()
                 .map(h -> SearchHitDto.of(h.article(),
                         result.saveFolderIds().getOrDefault(h.article().id(), List.of()),
                         h.titleHighlight(), h.summaryHighlight()))
                 .toList();
         boolean hasMore = (long) (result.page() + 1) * result.size() < result.total();
-        return new SearchResultDto(items, result.total(), result.page(), result.size(), hasMore);
+        return new SearchResultDto(items, result.total(), result.page(), result.size(), hasMore, result.mode());
     }
 }

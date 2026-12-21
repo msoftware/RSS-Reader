@@ -11,6 +11,7 @@ export type ShortcutAction =
   | 'save'
   | 'toggleRead'
   | 'openOriginal'
+  | 'summarize'
   | 'reload'
   | 'markAllRead'
   | 'viewExpanded'
@@ -36,6 +37,7 @@ export const SHORTCUT_HELP: { keys: string; action: string }[] = [
   { keys: 'b', action: '„Speichern in …“ öffnen' },
   { keys: 'm', action: 'Gelesen / ungelesen umschalten' },
   { keys: 'v', action: 'Original in neuem Tab öffnen' },
+  { keys: 'z', action: 'Ausgewählten Artikel zusammenfassen (KI, falls eingeschaltet)' },
   { keys: 'r', action: 'Aktuelle Ansicht aktualisieren' },
   { keys: 'Shift + A', action: 'Alle als gelesen markieren' },
   { keys: '1 / 2', action: 'Erweiterte / kompakte Ansicht' },
@@ -58,6 +60,7 @@ const SINGLE_KEYS: Record<string, ShortcutAction> = {
   b: 'save',
   m: 'toggleRead',
   v: 'openOriginal',
+  z: 'summarize',
   r: 'reload',
   A: 'markAllRead',
   '1': 'viewExpanded',

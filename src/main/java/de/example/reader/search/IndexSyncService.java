@@ -1,6 +1,7 @@
 package de.example.reader.search;
 
 import de.example.reader.domain.Article;
+import de.example.reader.domain.ArticleEmbedding;
 import jakarta.annotation.PreDestroy;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -44,7 +45,7 @@ public class IndexSyncService {
         this.tx = new TransactionTemplate(transactionManager);
     }
 
-    /** Entfernt Artikel aus dem Index, sobald die aktuelle Transaktion erfolgreich endet. */
+    /** Entfernt Artikel (und ihre Vektoren) aus dem Index, sobald die aktuelle Transaktion erfolgreich endet. */
     public void purge(Collection<Long> articleIds) {
         if (articleIds.isEmpty()) {
             return;
@@ -52,6 +53,8 @@ public class IndexSyncService {
         SearchSession session = Search.session(em);
         for (Long id : articleIds) {
             session.indexingPlan().purge(Article.class, id, null);
+            // Vektoren werden per Fremdschlüssel mitgelöscht; ihr Indexeintrag muss auch weg
+            session.indexingPlan().purge(ArticleEmbedding.class, id, null);
         }
     }
 

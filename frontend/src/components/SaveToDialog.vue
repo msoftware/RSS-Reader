@@ -9,15 +9,24 @@
         <div v-if="subscriptions.saveFolders.length === 0" class="text-grey-8">
           Noch keine Speicherordner. Lege unten einen an.
         </div>
-        <q-checkbox
-          v-for="folder in subscriptions.saveFolders"
-          :key="folder.id"
-          v-model="selected"
-          :val="folder.id"
-          :label="folder.name"
-          class="full-width"
-          :data-test="`save-folder-${folder.name}`"
-        />
+        <div v-for="folder in orderedFolders" :key="folder.id" class="row items-center no-wrap">
+          <q-checkbox
+            v-model="selected"
+            :val="folder.id"
+            :label="folder.name"
+            class="col"
+            :data-test="`save-folder-${folder.name}`"
+          />
+          <q-badge
+            v-if="suggestedIds.includes(folder.id)"
+            outline
+            color="primary"
+            label="Vorschlag"
+            data-test="folder-suggestion"
+          >
+            <q-tooltip>Passt zu den Artikeln, die schon in diesem Ordner liegen</q-tooltip>
+          </q-badge>
+        </div>
       </q-card-section>
       <q-card-section class="q-pt-none">
         <q-form class="row items-start q-gutter-sm no-wrap" @submit="createFolder">
@@ -59,11 +68,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useDialogPluginComponent, useQuasar } from 'quasar';
 import { api } from '@/api/api';
 import { useArticlesStore } from '@/stores/articles';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
+import { useAiStore } from '@/stores/ai';
 
 const props = defineProps<{ articleId: number }>();
 defineEmits([...useDialogPluginComponent.emits]);
@@ -77,6 +87,30 @@ const selected = ref<number[]>([...(article.value?.saveFolderIds ?? [])]);
 const newName = ref('');
 const error = ref<string | null>(null);
 const busy = ref(false);
+const ai = useAiStore();
+/** Bis zu zwei Vorschläge (FA-K.7), oben und nicht vorausgewählt */
+const suggestedIds = ref<number[]>([]);
+
+const orderedFolders = computed(() => {
+  const suggested = suggestedIds.value
+    .map((id) => subscriptions.saveFolders.find((f) => f.id === id))
+    .filter((f) => f !== undefined);
+  return [
+    ...suggested,
+    ...subscriptions.saveFolders.filter((f) => !suggestedIds.value.includes(f.id)),
+  ];
+});
+
+onMounted(async () => {
+  if (!ai.feature('folderSuggestions').available) {
+    return;
+  }
+  try {
+    suggestedIds.value = (await api.folderSuggestions(props.articleId)).map((s) => s.folderId);
+  } catch {
+    // Ohne Vorschläge bleibt die normale Liste
+  }
+});
 
 async function createFolder() {
   error.value = null;

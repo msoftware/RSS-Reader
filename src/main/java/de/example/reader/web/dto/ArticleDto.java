@@ -26,12 +26,17 @@ public record ArticleDto(
         Integer videoDurationSeconds,
         ArticleOrigin origin,
         boolean fetchFailed,
-        List<Long> saveFolderIds) {
+        List<Long> saveFolderIds,
+        ArticleClusterDto cluster) {
 
     public static ArticleDto of(Article a, List<Long> saveFolderIds) {
+        return of(a, saveFolderIds, null);
+    }
+
+    public static ArticleDto of(Article a, List<Long> saveFolderIds, ArticleClusterDto cluster) {
         return new ArticleDto(a.getId(), a.getFeedId(), a.getFeedTitle(), a.getTitle(), a.getLink(), a.getAuthor(),
                 a.getSummary(), a.getContent(), a.getImageUrl(), a.getPublishedAt(), a.isRead(), a.isStarred(),
                 a.getStarredAt(), a.isHidden(), a.getReadingTimeMinutes(), a.getVideoDurationSeconds(), a.getOrigin(), a.isFetchFailed(),
-                saveFolderIds);
+                saveFolderIds, cluster);
     }
 }

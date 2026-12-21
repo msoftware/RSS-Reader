@@ -28,7 +28,142 @@ function rss(title, slug, count, extra = () => '') {
 </channel></rss>`;
 }
 
+/** Zeitpunkt vor einigen Stunden, damit Digest „seit gestern“ die Artikel findet */
+const hoursAgo = (h) => new Date(Date.now() - h * 3_600_000).toISOString();
+
+/** Feed mit festen Einträgen: [Titel, Text, ISO-Datum] */
+function fixedRss(title, slug, entries) {
+  const items = entries
+    .map(
+      ([headline, text, date], i) => `<item>
+      <title>${headline}</title>
+      <link>${BASE}/${slug}/${i + 1}</link>
+      <guid>${BASE}/${slug}/${i + 1}</guid>
+      <pubDate>${new Date(date).toUTCString()}</pubDate>
+      <description><![CDATA[<p>${text}</p>]]></description>
+    </item>`,
+    )
+    .join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>${title}</title><link>${BASE}/${slug}</link>
+  <description>Testfeed ${title}</description>${items}</channel></rss>`;
+}
+
+// --- Simulierter OpenAI-kompatibler Endpunkt für die KI-Tests (Abschnitt 9) ---
+const DIMENSIONS = 1024;
+const aiStats = { chat: 0, embeddings: 0 };
+
+function hash(text) {
+  let h = 0;
+  for (const c of text) h = (h * 31 + c.codePointAt(0)) | 0;
+  return Math.abs(h);
+}
+
+/** Texte zum selben Thema bekommen fast denselben Vektor. */
+function vectorFor(text) {
+  const v = new Array(DIMENSIONS).fill(0);
+  const h = hash(text);
+  const lower = text.toLowerCase();
+  if (lower.includes('vulkan') || lower.includes('feuerberg')) {
+    v[0] = 1;
+    v[10 + (h % 50)] += 0.1;
+  } else {
+    v[100 + (h % 800)] = 1;
+  }
+  return v;
+}
+
+function aiResponse(path, body, res) {
+  if (path === '/v1/models') {
+    return json(res, { data: [{ id: 'test/chat' }, { id: 'test/embed' }] });
+  }
+  if (path === '/v1/_stats') {
+    return json(res, aiStats);
+  }
+  if (path === '/v1/embeddings') {
+    aiStats.embeddings++;
+    const input = body.input ?? [];
+    return json(res, {
+      data: input.map((text, index) => ({ index, embedding: vectorFor(text) })),
+      usage: { prompt_tokens: input.length * 10 },
+    });
+  }
+  if (path === '/v1/chat/completions') {
+    aiStats.chat++;
+    if (body.response_format?.type === 'json_object') {
+      return json(res, { choices: [{ message: { content: digestFor(body) } }] });
+    }
+    if (!body.stream) {
+      return json(res, {
+        choices: [{ message: { content: 'OK' } }],
+        usage: { prompt_tokens: 5, completion_tokens: 1 },
+      });
+    }
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    const parts = ['- Kernpunkt eins aus dem Artikel\n', '- Kernpunkt zwei mit **Fettdruck**'];
+    let i = 0;
+    const timer = setInterval(() => {
+      if (i < parts.length) {
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: parts[i++] } }] })}\n\n`);
+      } else {
+        clearInterval(timer);
+        res.end('data: [DONE]\n\n');
+      }
+    }, 150);
+    return undefined;
+  }
+  res.writeHead(404).end('not found');
+  return undefined;
+}
+
+/** Digest aus den Gruppen im Prompt: die erste Gruppe als eigenes Thema, der Rest gesammelt. */
+function digestFor(body) {
+  const prompt = body.messages?.[1]?.content ?? '';
+  const groups = prompt
+    .split('</group>')
+    .map((g) => [...g.matchAll(/<article id="(\d+)">\nTitel: ([^\n]*)/g)]);
+  const topics = groups
+    .filter((g) => g.length > 0)
+    .map((g, i) => ({
+      title: i === 0 ? g[0][2] : `Thema ${i + 1}`,
+      text: `${g.length} Artikel zu diesem Thema. Zusammengefasst vom Test-Endpunkt.`,
+      articleIds: g.map((m) => Number(m[1])),
+    }));
+  return JSON.stringify({ topics: topics.slice(0, 4) });
+}
+
+function json(res, data) {
+  res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(data));
+}
+
 const routes = {
+  '/agentur.xml': () => [
+    'application/rss+xml',
+    fixedRss('Agentur', 'agentur', [
+      [
+        'Vulkanausbruch auf Island',
+        'Lava fließt ins Meer, der Flughafen ist gesperrt.',
+        hoursAgo(6),
+      ],
+      [
+        'Kernel 7.0 veröffentlicht',
+        'Neue Treiber für Grafikkarten und schnellere Dateisysteme.',
+        hoursAgo(1),
+      ],
+    ]),
+  ],
+  '/zeitung.xml': () => [
+    'application/rss+xml',
+    fixedRss('Zeitung', 'zeitung', [
+      ['Island: Vulkan bricht aus', 'Die Lava erreicht das Meer.', hoursAgo(4)],
+    ]),
+  ],
+  '/blog.xml': () => [
+    'application/rss+xml',
+    fixedRss('Reiseblog', 'blog', [
+      ['Vulkan auf Island ausgebrochen', 'Lava im Meer, Flüge fallen aus.', hoursAgo(2)],
+    ]),
+  ],
   '/tech.xml': () => [
     'application/rss+xml',
     rss('Technik-Blog', 'tech', 30, (n) =>
@@ -71,7 +206,14 @@ const routes = {
 
 http
   .createServer((req, res) => {
-    const route = routes[(req.url ?? '').split('?')[0]];
+    const path = (req.url ?? '').split('?')[0];
+    if (path.startsWith('/v1/')) {
+      let raw = '';
+      req.on('data', (chunk) => (raw += chunk));
+      req.on('end', () => aiResponse(path, raw ? JSON.parse(raw) : {}, res));
+      return;
+    }
+    const route = routes[path];
     if (!route) {
       res.writeHead(404).end('not found');
       return;

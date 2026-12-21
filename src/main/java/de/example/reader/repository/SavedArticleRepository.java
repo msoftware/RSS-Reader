@@ -13,6 +13,10 @@ import java.util.List;
 
 public interface SavedArticleRepository extends JpaRepository<SavedArticle, SavedArticleId> {
 
+    /** Artikel je Speicherordner, zuletzt gespeicherte zuerst (Ordnervorschläge, FA-K.7). */
+    @Query("select s.id.saveFolderId, s.id.articleId from SavedArticle s order by s.savedAt desc")
+    List<Object[]> findAllFolderArticlePairs();
+
     @Query("select s.id.articleId, s.id.saveFolderId from SavedArticle s where s.id.articleId in :articleIds")
     List<Object[]> findFolderIdsByArticleIds(@Param("articleIds") Collection<Long> articleIds);
 

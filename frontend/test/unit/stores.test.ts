@@ -147,6 +147,70 @@ describe('Stores', () => {
     expect(apiMock.markRead).toHaveBeenCalledWith([100, 101], true);
   });
 
+  it('markiert die anderen Artikel einer gebündelten Meldung mit (FA-K.4)', async () => {
+    const lead = item(100, 1);
+    lead.cluster = {
+      id: 7,
+      leadId: 100,
+      sources: [
+        {
+          id: 200,
+          feedId: 2,
+          feedTitle: 'Feed 2',
+          title: 'Dublette',
+          link: null,
+          read: false,
+          publishedAt: lead.publishedAt,
+        },
+        {
+          id: 101,
+          feedId: 1,
+          feedTitle: 'Feed 1',
+          title: 'Auch hier',
+          link: null,
+          read: false,
+          publishedAt: lead.publishedAt,
+        },
+      ],
+    };
+    apiMock.articles.mockResolvedValue({ items: [lead, item(101, 1)], nextCursor: null });
+    const store = useArticlesStore();
+    const subs = useSubscriptionsStore();
+    await store.loadView({ kind: 'all' }, { unreadOnly: true, sort: 'newest' });
+
+    store.markRead(100);
+    expect(store.find(101)?.read).toBe(true);
+    expect(subs.feedById(1)?.unreadCount).toBe(1);
+    expect(subs.feedById(2)?.unreadCount).toBe(1);
+    expect(subs.totalUnread).toBe(2);
+    // Erneutes Lesen zählt nichts doppelt
+    store.markRead(101);
+    store.markRead(100);
+    expect(subs.totalUnread).toBe(2);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(apiMock.markRead).toHaveBeenCalledTimes(1);
+    expect([...(apiMock.markRead.mock.calls[0]?.[0] as number[])].sort()).toEqual([100, 101, 200]);
+  });
+
+  it('sucht auf Wunsch auch nach Bedeutung (FA-K.5)', async () => {
+    apiMock.search.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 0,
+      size: 50,
+      hasMore: false,
+      mode: 'hybrid',
+    });
+    await useArticlesStore().loadView(
+      { kind: 'search', q: 'Feuerberg', sort: 'relevance', semantic: true },
+      { unreadOnly: true, sort: 'newest' },
+    );
+    expect(apiMock.search).toHaveBeenCalledWith(
+      expect.objectContaining({ q: 'Feuerberg', mode: 'hybrid' }),
+    );
+  });
+
   it('ändert die Zähler nicht für ausgeblendete Artikel und fragt sie nur auf Wunsch ab', async () => {
     const store = useArticlesStore();
     const subs = useSubscriptionsStore();

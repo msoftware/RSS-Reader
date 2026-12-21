@@ -43,4 +43,8 @@ public final class Requests {
                            @Size(max = 1000, message = "Der Titel darf höchstens 1000 Zeichen lang sein.") String title,
                            List<Long> saveFolderIds) {
     }
+
+    /** Digest für eine Ansicht (FA-K.8); {@code since}: yesterday, 3d oder 7d. */
+    public record Digest(Long feedId, Long feedFolderId, String since) {
+    }
 }

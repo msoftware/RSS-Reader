@@ -55,6 +55,25 @@ class ArticleListRepositoryImpl implements ArticleListRepository {
             if (filter.unreadOnly()) {
                 jpql.append(" and a.read = false");
             }
+            if (filter.collapseClusters()) {
+                // Dubletten nur zeigen, wenn ihr Leitartikel nicht in derselben Ansicht steht (FA-K.4); ist er
+                // schon gelesen, erscheint eine noch ungelesene Dublette im Filter „Ungelesen“ wieder
+                jpql.append(" and not exists (select 1 from ArticleCluster c, Article l where c.id = a.clusterId")
+                        .append(" and l.id = c.leadArticleId and l.id <> a.id and l.feed is not null");
+                if (filter.unreadOnly()) {
+                    jpql.append(" and l.read = false");
+                }
+                if (!filter.includeHidden()) {
+                    jpql.append(" and l.hidden = false");
+                }
+                if (filter.feedId() != null) {
+                    jpql.append(" and l.feed.id = :feedId");
+                }
+                if (filter.feedFolderId() != null) {
+                    jpql.append(" and l.feed.folder.id = :feedFolderId");
+                }
+                jpql.append(")");
+            }
         }
         String cmp = filter.oldestFirst() ? ">" : "<";
         if (filter.cursorKey() != null && filter.cursorId() != null) {

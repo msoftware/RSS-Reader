@@ -7,6 +7,7 @@ import de.example.reader.service.ArticlePage;
 import de.example.reader.service.ArticleQuery;
 import de.example.reader.service.ArticleService;
 import de.example.reader.service.FeedStatsService;
+import de.example.reader.web.dto.ArticleClusterDto;
 import de.example.reader.web.dto.ArticleDto;
 import de.example.reader.web.dto.ArticleListItemDto;
 import de.example.reader.web.dto.ArticlePageDto;
@@ -56,7 +57,8 @@ public class ArticleController {
         ArticlePage page = articles.list(new ArticleQuery(feedId, feedFolderId, saveFolderId, starred, origin, unreadOnly,
                 includeHidden, sort, cursor, size));
         List<ArticleListItemDto> items = page.rows().stream()
-                .map(r -> ArticleListItemDto.of(r, page.saveFolderIds().getOrDefault(r.id(), List.of())))
+                .map(r -> ArticleListItemDto.of(r, page.saveFolderIds().getOrDefault(r.id(), List.of()),
+                        ArticleClusterDto.of(page.clusters().get(r.id()))))
                 .toList();
         return new ArticlePageDto(items, page.nextCursor());
     }
@@ -64,7 +66,7 @@ public class ArticleController {
     @GetMapping("/{id}")
     public ArticleDto get(@PathVariable Long id) {
         ArticleDetail detail = articles.get(id);
-        return ArticleDto.of(detail.article(), detail.saveFolderIds());
+        return ArticleDto.of(detail.article(), detail.saveFolderIds(), ArticleClusterDto.of(articles.clusterOf(id)));
     }
 
     /** Lesestatus setzen (FA-4.4). Body {@code {ids, read}}; {@code read} ist standardmäßig {@code true}. */

@@ -84,9 +84,14 @@ public abstract class IntegrationTest {
         jdbc.execute("delete from feed_folder");
         jdbc.execute("delete from save_folder");
         jdbc.execute("delete from setting");
+        jdbc.execute("delete from ai_result");
+        jdbc.execute("delete from ai_usage");
         var workspace = Search.mapping(emf).scope(Article.class).workspace();
         workspace.purge();
         workspace.refresh();
+        var vectors = Search.mapping(emf).scope(de.example.reader.domain.ArticleEmbedding.class).workspace();
+        vectors.purge();
+        vectors.refresh();
     }
 
     protected String url(String path) {

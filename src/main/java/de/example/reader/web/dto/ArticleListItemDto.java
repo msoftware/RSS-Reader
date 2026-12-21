@@ -24,11 +24,16 @@ public record ArticleListItemDto(
         Integer videoDurationSeconds,
         ArticleOrigin origin,
         boolean fetchFailed,
-        List<Long> saveFolderIds) {
+        List<Long> saveFolderIds,
+        ArticleClusterDto cluster) {
 
     public static ArticleListItemDto of(ArticleRow row, List<Long> saveFolderIds) {
+        return of(row, saveFolderIds, null);
+    }
+
+    public static ArticleListItemDto of(ArticleRow row, List<Long> saveFolderIds, ArticleClusterDto cluster) {
         return new ArticleListItemDto(row.id(), row.feedId(), row.feedTitle(), row.title(), row.link(), row.author(),
                 row.summary(), row.imageUrl(), row.publishedAt(), row.read(), row.starred(), row.hidden(),
-                row.readingTimeMinutes(), row.videoDurationSeconds(), row.origin(), row.fetchFailed(), saveFolderIds);
+                row.readingTimeMinutes(), row.videoDurationSeconds(), row.origin(), row.fetchFailed(), saveFolderIds, cluster);
     }
 }

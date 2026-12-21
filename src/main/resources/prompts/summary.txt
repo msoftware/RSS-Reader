@@ -1,0 +1,10 @@
+Fasse den folgenden Artikel in drei bis fünf Kernpunkten zusammen, insgesamt höchstens 120 Wörter.
+Schreibe jeden Kernpunkt als eigene Zeile, die mit "- " beginnt. Keine Überschrift, keine Einleitung,
+kein Schlusssatz, kein HTML.
+
+<article>
+Titel: {{title}}
+Quelle: {{source}}
+
+{{text}}
+</article>

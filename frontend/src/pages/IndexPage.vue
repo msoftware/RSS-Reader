@@ -8,6 +8,20 @@
         </h1>
       </div>
       <template v-if="view?.kind === 'search'">
+        <div v-if="semanticFeature.shown" class="q-mr-sm">
+          <q-toggle
+            :model-value="view.semantic === true"
+            :disable="!semanticFeature.available && view.semantic !== true"
+            dense
+            label="Nach Bedeutung"
+            data-test="search-semantic"
+            @update:model-value="setSearchQuery({ mode: $event ? 'hybrid' : undefined })"
+          />
+          <q-tooltip v-if="semanticFeature.reason">{{ semanticFeature.reason }}</q-tooltip>
+          <q-tooltip v-else
+            >Auch Artikel finden, die das Thema mit anderen Worten behandeln</q-tooltip
+          >
+        </div>
         <q-btn-toggle
           :model-value="view.sort"
           dense
@@ -64,6 +78,20 @@
         style="min-width: 150px"
         @update:model-value="setSort"
       />
+      <div v-if="digestFeature.shown && digestScope">
+        <q-btn
+          flat
+          dense
+          no-caps
+          icon="summarize"
+          label="Digest"
+          :disable="!digestFeature.available"
+          data-test="digest-open"
+          @click="openDigest"
+        />
+        <q-tooltip v-if="digestFeature.reason">{{ digestFeature.reason }}</q-tooltip>
+        <q-tooltip v-else>Überblick über die ungelesenen Artikel nach Themen</q-tooltip>
+      </div>
       <q-btn
         v-if="view && view.kind !== 'search' && !isCollection"
         flat
@@ -93,6 +121,8 @@ import { useArticlesStore, type ArticleView } from '@/stores/articles';
 import { useSettingsStore } from '@/stores/settings';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
 import ArticleList from '@/components/ArticleList.vue';
+import DigestDialog from '@/components/DigestDialog.vue';
+import { useAiStore } from '@/stores/ai';
 
 const emit = defineEmits<{ 'add-feed': [] }>();
 const $q = useQuasar();
@@ -101,6 +131,25 @@ const router = useRouter();
 const articles = useArticlesStore();
 const settings = useSettingsStore();
 const subscriptions = useSubscriptionsStore();
+const ai = useAiStore();
+
+const semanticFeature = computed(() => ai.feature('semanticSearch'));
+const digestFeature = computed(() => ai.feature('digest'));
+
+/** Digest gibt es für „Alle Artikel“, Feed-Ordner und Abos (FA-K.8). */
+const digestScope = computed(() => {
+  const v = view.value;
+  if (v?.kind === 'all') return { feedId: null, feedFolderId: null };
+  if (v?.kind === 'feed') return { feedId: v.id, feedFolderId: null };
+  if (v?.kind === 'folder') return { feedId: null, feedFolderId: v.id };
+  return null;
+});
+
+function openDigest() {
+  const scope = digestScope.value;
+  if (!scope) return;
+  $q.dialog({ component: DigestDialog, componentProps: { ...scope, title: title.value } });
+}
 
 const compact = computed(() => settings.settings.viewMode === 'compact');
 
@@ -138,6 +187,7 @@ const view = computed<ArticleView | null>(() => {
         ...(feedFolderId ? { feedFolderId } : {}),
         ...(route.query.unread === '1' ? { unreadOnly: true } : {}),
         ...(route.query.starred === '1' ? { starred: true } : {}),
+        ...(route.query.mode === 'hybrid' ? { semantic: true } : {}),
       };
     }
     default:

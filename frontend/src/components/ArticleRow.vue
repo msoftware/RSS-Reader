@@ -38,6 +38,16 @@
           <q-icon v-if="article.hidden" name="visibility_off" size="16px" color="grey-7">
             <q-tooltip>Von einer Regel ausgeblendet</q-tooltip>
           </q-icon>
+          <span
+            v-if="article.cluster?.sources.length"
+            class="text-caption text-grey-8"
+            data-test="cluster-count"
+            >+{{ article.cluster.sources.length }}
+            <q-tooltip
+              >Dieselbe Meldung auch bei
+              {{ article.cluster.sources.map((s) => s.feedTitle).join(', ') }}</q-tooltip
+            >
+          </span>
           <q-icon v-if="article.saveFolderIds.length" name="bookmark" size="16px" color="primary">
             <q-tooltip>{{ savedTooltip }}</q-tooltip>
           </q-icon>

@@ -1,5 +1,8 @@
 package de.example.reader.service;
 
+import de.example.reader.ai.AiSettings;
+import de.example.reader.ai.AiSettingsService;
+import de.example.reader.ai.ClusterService;
 import de.example.reader.domain.Article;
 import de.example.reader.domain.SaveFolder;
 import de.example.reader.domain.SavedArticle;
@@ -36,14 +39,19 @@ public class ArticleService {
     private final SavedArticleRepository savedArticles;
     private final SaveFolderRepository saveFolders;
     private final IndexSyncService indexSync;
+    private final ClusterService clusters;
+    private final AiSettingsService aiSettings;
     private final Clock clock;
 
     public ArticleService(ArticleRepository articles, SavedArticleRepository savedArticles,
-                          SaveFolderRepository saveFolders, IndexSyncService indexSync, Clock clock) {
+                          SaveFolderRepository saveFolders, IndexSyncService indexSync, ClusterService clusters,
+                          AiSettingsService aiSettings, Clock clock) {
         this.articles = articles;
         this.savedArticles = savedArticles;
         this.saveFolders = saveFolders;
         this.indexSync = indexSync;
+        this.clusters = clusters;
+        this.aiSettings = aiSettings;
         this.clock = clock;
     }
 
@@ -67,6 +75,7 @@ public class ArticleService {
         Cursor cursor = Cursor.decode(query.cursor());
         ArticleFilter filter = new ArticleFilter(query.feedId(), query.feedFolderId(), query.saveFolderId(),
                 query.starred(), pages, query.unreadOnly(), sort.equals("oldest"), query.includeHidden(),
+                duplicatesActive(),
                 cursor == null ? null : cursor.key(), cursor == null ? null : cursor.id(), size + 1);
         List<ArticleRow> rows = new ArrayList<>(articles.findRows(filter));
         String next = null;
@@ -75,7 +84,20 @@ public class ArticleService {
             ArticleRow last = rows.getLast();
             next = new Cursor(last.sortKey(), last.id()).encode();
         }
-        return new ArticlePage(rows, saveFolderIdsOf(rows.stream().map(ArticleRow::id).toList()), next);
+        List<Long> ids = rows.stream().map(ArticleRow::id).toList();
+        return new ArticlePage(rows, saveFolderIdsOf(ids), duplicatesActive() ? clusters.clustersOf(ids) : Map.of(), next);
+    }
+
+    /** Dubletten werden gebündelt, solange die Funktion eingeschaltet ist (FA-K.4). */
+    private boolean duplicatesActive() {
+        AiSettings s = aiSettings.get();
+        return s.enabled() && s.features().duplicates();
+    }
+
+    /** Cluster eines einzelnen Artikels, falls die Dubletten-Funktion an ist. */
+    @Transactional(readOnly = true)
+    public ClusterService.ClusterInfo clusterOf(Long id) {
+        return duplicatesActive() ? clusters.clustersOf(List.of(id)).get(id) : null;
     }
 
     @Transactional(readOnly = true)

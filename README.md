@@ -7,7 +7,8 @@ Durchscrollen automatisch als gelesen. Mit Sternen, Speicherordnern, Volltextsuc
 oder als Push-Nachricht über [ntfy](https://ntfy.sh/) melden. Seiten ohne Feed lassen sich über
 CSS-Selektoren abonnieren, und je Abo gibt es Volltext, Umschreib-Regeln und ein eigenes Intervall.
 Beliebige Webseiten lassen sich per Bookmarklet speichern, und eine Statistik-Seite hilft beim Aufräumen
-der Abos.
+der Abos. Optional fassen KI-Funktionen über einen OpenAI-kompatiblen Endpunkt Artikel zusammen, bündeln
+dieselbe Meldung aus mehreren Abos, suchen nach Bedeutung und schreiben einen Digest.
 
 Backend: Spring Boot 4.2, Hibernate ORM 7, H2 (Datei), Flyway, ROME, jsoup, Hibernate Search mit Lucene.
 Frontend: Vue 3, Quasar 2, Pinia, Vue Router, Axios. Beides wird zu einem JAR gebaut.
@@ -112,6 +113,29 @@ melden neue Artikel auch direkt über ihr Kontextmenü („Bei neuen Artikeln be
   gespeicherte Artikel je Abo, dazu der Status (inaktiv seit 90 Tagen, fehlerhaft). Mit den Filtern
   „Nur inaktive“ und „Nur fehlerhafte“ und der Mehrfachauswahl lassen sich Abos gesammelt abbestellen.
 
+### KI-Funktionen (optional)
+
+Ohne Einrichtung bleibt alles aus und die App ruft keinen KI-Dienst auf. Unter „Einstellungen →
+KI-Funktionen“ einen OpenAI-kompatiblen Endpunkt eintragen:
+
+- **OpenRouter** (voreingestellt): Basis-URL `https://openrouter.ai/api/v1`, API-Schlüssel, ein
+  Chat-Modell und ein Embedding-Modell (z. B. `openai/text-embedding-3-small`).
+- **Lokal**, z. B. Ollama oder LM Studio: Basis-URL `http://localhost:11434/v1` bzw.
+  `http://localhost:1234/v1`, ohne Schlüssel. Andere Adressen müssen `https` sein.
+
+„Speichern und Verbindung testen“ prüft Modellliste, Chat und Embeddings und zeigt die gelieferte
+Vektorlänge. Passt sie nicht zu „Dimensionen“, den angezeigten Wert eintragen; eine geänderte Dimension
+wird erst nach einem **Neustart** wirksam. Danach jede Funktion einzeln einschalten:
+
+- **Zusammenfassung** (`z` oder Knopf am aufgeklappten Artikel), gestreamt und gespeichert.
+- **Embeddings** rechnet im Hintergrund Vektoren für alle Artikel (Fortschritt in den Einstellungen).
+  Darauf bauen auf: **Dubletten** („+2 Quellen“ in der Liste), **Suche nach Bedeutung** (Schalter neben
+  der Trefferzahl), **ähnliche Artikel** unter einem Artikel und **Vorschläge** im Dialog „Speichern in …“.
+- **Digest** (Knopf über der Liste): die ungelesenen Artikel der Ansicht nach Themen.
+
+Artikeltexte gehen dabei an den eingetragenen Anbieter. Der API-Schlüssel liegt verschlüsselt in der
+Datenbank (wie die ntfy-Zugangsdaten). Ein Tageslimit (Standard 200 Chat-Aufrufe) begrenzt die Kosten.
+
 ## Backup
 
 Ein Backup ist eine Kopie des Datenordners **bei gestoppter Anwendung**:
@@ -125,7 +149,7 @@ Zum Wiederherstellen die Anwendung stoppen, `data` durch die Kopie ersetzen und 
 der Ordner `data/index` oder passt er nicht zur Datenbank, baut die Anwendung den Suchindex beim Start
 im Hintergrund neu auf. Zusätzlich sichert der OPML-Export („Menü → OPML-Export“) die Abo-Liste.
 Die Datei `data/secret.key` gehört zum Backup: Ohne sie sind gespeicherte ntfy-Zugangsdaten nicht mehr
-lesbar und müssen neu eingegeben werden.
+lesbar und müssen neu eingegeben werden, ebenso die API-Schlüssel der KI-Funktionen.
 
 ## Nur lokal betreiben
 
@@ -162,9 +186,11 @@ npm run dev
 | `cd frontend && npm run lint:check && npm run typecheck` | Prettier, ESLint, TypeScript |
 | `cd frontend && npm run test:e2e` | Playwright-E2E-Tests gegen das gebaute JAR (vorher `./mvnw package`) |
 | `./mvnw -Pperf verify` | Performance-Messung, siehe unten |
+| `OPENROUTER_API_KEY=… ./mvnw -Dskip.frontend=true test -Dtest=OpenRouterLiveTest` | Optionaler Test gegen OpenRouter (kostet einige Tokens; Modelle über `OPENROUTER_CHAT_MODEL`, `OPENROUTER_EMBEDDING_MODEL`) |
 
 Die E2E-Tests starten selbst einen Fixture-Server für Test-Feeds (Port 18181) und das JAR mit leerem
-Datenordner (Port 18080). Einmalig `npx playwright install chromium` ausführen, falls noch kein
+Datenordner (Port 18080). Der Fixture-Server simuliert auch einen OpenAI-kompatiblen Endpunkt für die
+KI-Tests; kein Test ruft einen echten KI-Dienst auf. Einmalig `npx playwright install chromium` ausführen, falls noch kein
 Browser für Playwright installiert ist.
 
 ### Performance-Messung
@@ -184,8 +210,8 @@ wartet auf den Suchindex und misst das 95. Perzentil von `GET /api/articles`, `G
 ## Tastaturkürzel
 
 `?` in der Oberfläche zeigt die Übersicht. Die wichtigsten: `j`/`k` nächster/vorheriger Artikel,
-`s` Stern, `b` Speichern in …, `m` gelesen/ungelesen, `v` Original öffnen, `Shift`+`A` alle als
-gelesen, `1`/`2` erweiterte/kompakte Ansicht, `/` Suche.
+`s` Stern, `b` Speichern in …, `m` gelesen/ungelesen, `v` Original öffnen, `z` zusammenfassen (KI),
+`Shift`+`A` alle als gelesen, `1`/`2` erweiterte/kompakte Ansicht, `/` Suche.
 
 ## Projektstruktur
 
@@ -202,13 +228,15 @@ gelesen, `1`/`2` erweiterte/kompakte Ansicht, `/` Suche.
 │   ├── opml/                    Import und Export
 │   ├── rules/                   Regel-Engine, Regeln verwalten, testen und anwenden
 │   ├── notify/                  ntfy-Versand, Drosselung, Ruhezeit, verschlüsselte Zugangsdaten
+│   ├── ai/                      KI: Client, Einstellungen, Embeddings, Dubletten, Zusammenfassung, Digest
 │   ├── perf/                    Seed-Skript (Profil perf)
 │   └── web/                     REST-Controller, DTOs, Fehlerbehandlung, Sicherheits-Header
 ├── src/main/java/db/migration/        Flyway-Migrationen in Java (Lesezeit nachrechnen)
 ├── src/main/resources/db/migration/   Flyway-Skripte
+├── src/main/resources/prompts/        Prompt-Vorlagen der KI-Funktionen
 └── frontend/                    Quasar-Projekt (Vue 3, TypeScript)
     ├── src/api/                 Axios-Client und Typen
-    ├── src/stores/              Pinia: subscriptions, articles, settings
+    ├── src/stores/              Pinia: subscriptions, articles, settings, ai
     ├── src/composables/         useMarkReadOnScroll, useKeyboardShortcuts
     ├── src/components/          ArticleList, ArticleRow, ArticleCard, ArticleContent, NavTree, Dialoge
     ├── src/pages/               Artikelliste, Einzelartikel, Regeln, Statistik, Seite speichern, Einstellungen

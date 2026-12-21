@@ -208,6 +208,7 @@ import type { Feed, ViewMode } from '@/api/types';
 import { useArticlesStore } from '@/stores/articles';
 import { useSettingsStore } from '@/stores/settings';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
+import { useAiStore } from '@/stores/ai';
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts';
 import { useArticleActions } from '@/composables/useArticleActions';
 import { listControls } from '@/composables/listControls';
@@ -222,6 +223,7 @@ const route = useRoute();
 const router = useRouter();
 const settings = useSettingsStore();
 const subscriptions = useSubscriptionsStore();
+const ai = useAiStore();
 const articles = useArticlesStore();
 const actions = useArticleActions();
 
@@ -264,13 +266,15 @@ let countsTimer: ReturnType<typeof setInterval> | null = null;
 
 onMounted(async () => {
   try {
-    await Promise.all([settings.load(), subscriptions.load()]);
+    await Promise.all([settings.load(), subscriptions.load(), ai.load()]);
   } catch (error) {
     $q.notify({ type: 'negative', message: (error as Error).message });
   }
   // Zähler regelmäßig aktualisieren, damit neue Artikel ohne Neuladen sichtbar werden
   countsTimer = setInterval(() => {
     subscriptions.refreshCounts().catch(() => undefined);
+    // Auch die Erreichbarkeit der KI, damit ausgegraute Knöpfe wieder frei werden
+    void ai.load();
   }, 120_000);
 });
 
@@ -288,7 +292,9 @@ function openSavePage() {
 function submitSearch() {
   const q = searchText.value.trim();
   if (q) {
-    void router.push({ name: 'search', query: { q } });
+    // „Nach Bedeutung“ bleibt bei einer neuen Suche eingeschaltet (FA-K.5)
+    const mode = route.name === 'search' && route.query.mode === 'hybrid' ? { mode: 'hybrid' } : {};
+    void router.push({ name: 'search', query: { q, ...mode } });
     searchInput.value?.blur();
   }
 }
@@ -432,6 +438,13 @@ useKeyboardShortcuts(
       withSelected((id) => {
         articles.openedOriginal(id);
         actions.openOriginal(articles.find(id)?.link ?? null);
+      }),
+    summarize: () =>
+      withSelected((id) => {
+        if (articles.openId !== id) {
+          void articles.toggleOpen(id);
+        }
+        ai.summarize(id);
       }),
     reload: () => {
       void articles.reload();

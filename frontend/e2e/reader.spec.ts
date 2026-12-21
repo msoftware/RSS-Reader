@@ -335,3 +335,82 @@ test('Statistik zeigt inaktive Abos und bestellt sie ab', async ({ page }) => {
   await expect(row).toHaveCount(0);
   expect((await feeds(page)).length).toBe(before - 1);
 });
+
+test('KI: Verbindungstest, Dubletten mit „+2 Quellen“ und gespeicherte Zusammenfassung', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto('/settings');
+  const card = page.getByTestId('ai-settings');
+  await card.getByTestId('ai-chat-url').fill(`${FIXTURES}/v1`);
+  await card.getByTestId('ai-chat-model').fill('test/chat');
+  await card.getByTestId('ai-embedding-model').fill('test/embed');
+  for (const feature of ['summary', 'embeddings', 'duplicates']) {
+    await card.getByTestId(`ai-feature-${feature}`).click();
+  }
+  await card.getByTestId('ai-enabled').click();
+  // Hinweis auf die Übertragung an den Anbieter
+  await expect(page.getByText('sendet der Reader Artikeltexte an 127.0.0.1:18181')).toBeVisible();
+  await page.getByRole('button', { name: 'Einschalten' }).click();
+  await card.getByTestId('ai-test').click();
+  const result = card.getByTestId('ai-test-result');
+  await expect(result).toContainText('Modellliste: OK');
+  await expect(result).toContainText('Chat: OK');
+  await expect(result).toContainText('Embeddings: OK');
+  await expect(result).toContainText('Vektorlänge 1024');
+
+  for (const feed of ['agentur', 'zeitung', 'blog']) {
+    const response = await page.request.post('/api/feeds', {
+      data: { url: `${FIXTURES}/${feed}.xml` },
+    });
+    expect(response.ok()).toBe(true);
+  }
+  // Der Hintergrund-Job berechnet die Vektoren und bündelt die Dubletten
+  await expect
+    .poll(
+      async () => {
+        const status = (await (await page.request.get('/api/ai/status')).json()) as {
+          embeddings: { done: number; total: number; running: boolean };
+        };
+        return (
+          status.embeddings.total > 0 &&
+          status.embeddings.done === status.embeddings.total &&
+          !status.embeddings.running
+        );
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+
+  await page.goto('/');
+  const volcano = page.locator('.article-item').filter({ hasText: /Vulkan/ });
+  await expect(volcano).toHaveCount(1);
+  await expect(volcano).toContainText('Vulkanausbruch auf Island');
+  await expect(volcano.getByTestId('cluster-badge')).toHaveText(/\+2 Quellen/);
+  await volcano.getByTestId('cluster-badge').click();
+  await expect(page.getByRole('menu').or(page.locator('.q-menu'))).toContainText('Zeitung');
+  await page.keyboard.press('Escape');
+
+  // Zusammenfassung gestreamt, beim zweiten Öffnen ohne neuen Aufruf
+  const kernel = page.locator('.article-item').filter({ hasText: 'Kernel 7.0 veröffentlicht' });
+  await kernel.getByRole('button', { name: 'Weiterlesen' }).click();
+  await kernel.getByTestId('ai-summarize').click();
+  const summary = kernel.getByTestId('ai-summary');
+  await expect(summary).toContainText('Kernpunkt eins aus dem Artikel');
+  await expect(summary.locator('strong')).toHaveText('Fettdruck');
+  const chatCalls = (
+    (await (await page.request.get(`${FIXTURES}/v1/_stats`)).json()) as { chat: number }
+  ).chat;
+
+  await page.reload();
+  // Der Artikel ist jetzt gelesen
+  await page.getByTestId('filter-toggle').getByText('Alle').click();
+  const again = page.locator('.article-item').filter({ hasText: 'Kernel 7.0 veröffentlicht' });
+  await again.getByRole('button', { name: 'Weiterlesen' }).click();
+  await expect(again.getByTestId('ai-summary')).toContainText('(gespeichert)');
+  await expect(again.getByTestId('ai-summary')).toContainText('Kernpunkt zwei');
+  const after = (
+    (await (await page.request.get(`${FIXTURES}/v1/_stats`)).json()) as { chat: number }
+  ).chat;
+  expect(after).toBe(chatCalls);
+});

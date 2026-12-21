@@ -26,6 +26,19 @@
         :label="article.read ? 'Als ungelesen markieren' : 'Als gelesen markieren'"
         @click.stop="articles.toggleRead(article.id)"
       />
+      <div v-if="summaryFeature.shown && !summary">
+        <q-btn
+          flat
+          dense
+          no-caps
+          icon="auto_awesome"
+          label="Zusammenfassen"
+          :disable="!summaryFeature.available"
+          data-test="ai-summarize"
+          @click.stop="ai.summarize(article.id)"
+        />
+        <q-tooltip>{{ summaryFeature.reason ?? 'Kernpunkte mit KI zusammenfassen (z)' }}</q-tooltip>
+      </div>
       <q-btn
         v-if="actions.currentSaveFolderId.value !== null"
         flat
@@ -89,6 +102,22 @@
       <template #avatar><q-icon name="warning" color="orange-9" /></template>
       Die Seite ließ sich beim Speichern nicht laden. „Erneut laden“ versucht es noch einmal.
     </q-banner>
+    <AiSummary v-if="summary" :state="summary" />
+    <div v-if="article.cluster?.sources.length" class="text-caption text-grey-8 q-mb-sm">
+      Dieselbe Meldung auch bei:
+      <template v-for="(source, i) in article.cluster.sources" :key="source.id">
+        <span v-if="i > 0">, </span>
+        <a
+          v-if="source.link"
+          :href="source.link"
+          target="_blank"
+          rel="noopener noreferrer"
+          @click.stop
+          >{{ source.feedTitle }}</a
+        >
+        <span v-else>{{ source.feedTitle }}</span>
+      </template>
+    </div>
     <div v-if="detail === undefined" class="q-py-sm">
       <q-skeleton type="text" width="90%" />
       <q-skeleton type="text" width="80%" />
@@ -97,15 +126,19 @@
     <!-- Inhalt ist im Backend mit jsoup bereinigt (FA-2.6) -->
     <div v-else-if="detail?.content" class="article-content" v-html="detail.content"></div>
     <div v-else class="text-grey-8">Dieser Artikel hat keinen Inhalt.</div>
+    <SimilarArticles v-if="similarFeature.available" :article-id="article.id" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useQuasar } from 'quasar';
 import type { ArticleListItem } from '@/api/types';
 import { useArticlesStore } from '@/stores/articles';
 import { useArticleActions } from '@/composables/useArticleActions';
+import { useAiStore } from '@/stores/ai';
+import AiSummary from '@/components/AiSummary.vue';
+import SimilarArticles from '@/components/SimilarArticles.vue';
 
 const props = defineProps<{ article: ArticleListItem }>();
 const articles = useArticlesStore();
@@ -114,6 +147,21 @@ const actions = useArticleActions();
 const detail = computed(() => articles.details[props.article.id]);
 const $q = useQuasar();
 const refetching = ref(false);
+const ai = useAiStore();
+const summaryFeature = computed(() => ai.feature('summary'));
+const similarFeature = computed(() => ai.feature('similar'));
+const summary = computed(() => ai.summaries[props.article.id]);
+
+// Gespeicherte Zusammenfassung erscheint beim Öffnen sofort (FA-K.3)
+watch(
+  () => [props.article.id, summaryFeature.value.shown] as const,
+  ([id, shown]) => {
+    if (shown) {
+      void ai.loadCachedSummary(id);
+    }
+  },
+  { immediate: true },
+);
 
 /** FA-E.4.4: gespeicherte Seite erneut laden */
 async function refetch() {

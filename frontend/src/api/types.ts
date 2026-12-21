@@ -153,6 +153,8 @@ export interface ArticleListItem {
   /** Gespeicherte Seite ließ sich nicht laden (FA-E.4.4) */
   fetchFailed: boolean;
   saveFolderIds: number[];
+  /** Dieselbe Meldung aus anderen Abos (FA-K.4); fehlt bei Suchtreffern */
+  cluster?: ArticleCluster | null;
   /** Nur bei Suchtreffern: HTML-kodiert, Fundstellen in <mark> */
   titleHighlight?: string | null;
   summaryHighlight?: string | null;
@@ -174,6 +176,27 @@ export interface SearchResult {
   page: number;
   size: number;
   hasMore: boolean;
+  /** Tatsächlich genutzte Suche; hybrid = auch nach Bedeutung (FA-K.5) */
+  mode: SearchMode;
+}
+
+export type SearchMode = 'fulltext' | 'hybrid';
+
+/** Dubletten-Cluster (FA-K.4): die anderen Artikel derselben Meldung */
+export interface ArticleCluster {
+  id: number;
+  leadId: number;
+  sources: ClusterSource[];
+}
+
+export interface ClusterSource {
+  id: number;
+  feedId: number | null;
+  feedTitle: string | null;
+  title: string | null;
+  link: string | null;
+  read: boolean;
+  publishedAt: string;
 }
 
 export type ViewMode = 'expanded' | 'compact';
@@ -353,4 +376,145 @@ export interface DailyCount {
   /** yyyy-MM-dd */
   day: string;
   newArticles: number;
+}
+
+// --- KI-Erweiterungen (Abschnitt 9) ---
+
+export type AiFeatureKey =
+  | 'embeddings'
+  | 'summary'
+  | 'duplicates'
+  | 'semanticSearch'
+  | 'similar'
+  | 'folderSuggestions'
+  | 'digest';
+
+export type AiFeatures = Record<AiFeatureKey, boolean>;
+
+/** KI-Einstellungen; die Schlüssel selbst kommen nie zurück, nur ob einer gesetzt ist */
+export interface AiSettings {
+  enabled: boolean;
+  chatBaseUrl: string;
+  chatApiKeySet: boolean;
+  chatApiKeyHint: string | null;
+  chatModel: string | null;
+  cheapModel: string | null;
+  embeddingBaseUrl: string | null;
+  embeddingApiKeySet: boolean;
+  embeddingApiKeyHint: string | null;
+  embeddingModel: string | null;
+  embeddingDimensions: number;
+  referer: string | null;
+  appTitle: string | null;
+  chatTimeoutSeconds: number;
+  embeddingTimeoutSeconds: number;
+  dailyChatLimit: number;
+  language: string;
+  duplicateThreshold: number;
+  features: AiFeatures;
+  /** Meldung nach 401/403; die KI bleibt aus, bis die Einstellungen geändert werden */
+  authError: string | null;
+}
+
+/** Schlüssel: undefined = unverändert, '' = löschen */
+export interface AiSettingsUpdate {
+  enabled: boolean;
+  chatBaseUrl: string | null;
+  chatApiKey?: string;
+  chatModel: string | null;
+  cheapModel: string | null;
+  embeddingBaseUrl: string | null;
+  embeddingApiKey?: string;
+  embeddingModel: string | null;
+  embeddingDimensions: number;
+  referer: string | null;
+  appTitle: string | null;
+  chatTimeoutSeconds: number;
+  embeddingTimeoutSeconds: number;
+  dailyChatLimit: number;
+  language: string;
+  duplicateThreshold: number;
+  features: AiFeatures;
+}
+
+export interface AiFeatureStatus {
+  enabled: boolean;
+  /** Warum die Funktion gerade nicht geht; null = nutzbar */
+  reason: string | null;
+}
+
+export interface AiStatus {
+  enabled: boolean;
+  features: Record<AiFeatureKey, AiFeatureStatus>;
+  restartRequired: boolean;
+  embeddings: { done: number; total: number; running: boolean; error: string | null };
+  usage: {
+    chatRequests: number;
+    dailyChatLimit: number;
+    embeddingRequests: number;
+    tokensIn: number;
+    tokensOut: number;
+  };
+}
+
+export interface AiTestPart {
+  ok: boolean;
+  message: string;
+  dimensions: number | null;
+}
+
+export interface AiTestResult {
+  models: AiTestPart;
+  chat: AiTestPart;
+  embeddings: AiTestPart;
+}
+
+export interface AiSummary {
+  summary: string;
+  model: string;
+  createdAt: string;
+  cached: boolean;
+}
+
+export interface SimilarArticle {
+  id: number;
+  feedId: number | null;
+  feedTitle: string | null;
+  title: string | null;
+  link: string | null;
+  publishedAt: string;
+  read: boolean;
+  similarity: number;
+}
+
+export interface FolderSuggestion {
+  folderId: number;
+  name: string;
+  similarity: number;
+}
+
+export type DigestSince = 'yesterday' | '3d' | '7d';
+
+export interface DigestArticle {
+  id: number;
+  feedId: number | null;
+  feedTitle: string | null;
+  title: string | null;
+  link: string | null;
+}
+
+export interface DigestTopic {
+  title: string;
+  text: string;
+  articles: DigestArticle[];
+}
+
+export interface Digest {
+  topics: DigestTopic[];
+  /** Alle im Digest genannten Artikel */
+  articleIds: number[];
+  /** Anzahl ungelesener Artikel, die eingegangen sind */
+  inputCount: number;
+  cached: boolean;
+  createdAt: string;
 }

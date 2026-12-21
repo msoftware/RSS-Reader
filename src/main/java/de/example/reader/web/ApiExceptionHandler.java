@@ -1,5 +1,6 @@
 package de.example.reader.web;
 
+import de.example.reader.ai.AiException;
 import de.example.reader.service.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,6 +34,17 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         }
         e.getProperties().forEach(problem::setProperty);
         return ResponseEntity.status(e.getStatus()).body(problem);
+    }
+
+    /** Fehler des KI-Anbieters: 409, wenn die Funktion gerade nicht nutzbar ist, sonst 502 oder 504. */
+    @ExceptionHandler(AiException.class)
+    public ResponseEntity<ProblemDetail> handleAi(AiException e) {
+        HttpStatus status = switch (e.getReason()) {
+            case UNAVAILABLE -> HttpStatus.CONFLICT;
+            case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
+            default -> HttpStatus.BAD_GATEWAY;
+        };
+        return problem(status, e.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

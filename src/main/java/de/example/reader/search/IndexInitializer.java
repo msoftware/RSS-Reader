@@ -1,6 +1,7 @@
 package de.example.reader.search;
 
 import de.example.reader.domain.Article;
+import de.example.reader.domain.ArticleEmbedding;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.search.mapper.orm.Search;
 import org.hibernate.search.mapper.orm.mapping.SearchMapping;
@@ -38,11 +39,34 @@ public class IndexInitializer {
             SearchSession session = Search.session(em);
             indexCount = session.search(Article.class).where(f -> f.matchAll()).fetchTotalHitCount();
         }
+        if (dbCount != indexCount) {
+            log.info("Suchindex unvollständig ({} von {} Artikeln), baue ihn im Hintergrund neu auf", indexCount, dbCount);
+            rebuild();
+        }
+        rebuildVectorsIfNeeded();
+    }
+
+    /** Der Vektorindex heißt nach seiner Dimension und ist nach einem Wechsel leer (FA-K.2). */
+    private void rebuildVectorsIfNeeded() {
+        long dbCount;
+        long indexCount;
+        try (EntityManager em = emf.createEntityManager()) {
+            dbCount = em.createQuery("select count(e) from ArticleEmbedding e", Long.class).getSingleResult();
+            indexCount = Search.session(em).search(ArticleEmbedding.class).where(f -> f.matchAll()).fetchTotalHitCount();
+        }
         if (dbCount == indexCount) {
             return;
         }
-        log.info("Suchindex unvollständig ({} von {} Artikeln), baue ihn im Hintergrund neu auf", indexCount, dbCount);
-        rebuild();
+        log.info("Vektorindex unvollständig ({} von {} Vektoren), baue ihn im Hintergrund neu auf", indexCount, dbCount);
+        Search.mapping(emf).scope(ArticleEmbedding.class).massIndexer()
+                .threadsToLoadObjects(1)
+                .batchSizeToLoadObjects(100)
+                .start()
+                .whenComplete((ignored, error) -> {
+                    if (error != null) {
+                        log.error("Aufbau des Vektorindex fehlgeschlagen", error);
+                    }
+                });
     }
 
     public void rebuild() {

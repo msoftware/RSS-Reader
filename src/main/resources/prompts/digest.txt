@@ -1,0 +1,9 @@
+Erstelle einen Überblick über die folgenden ungelesenen Artikel. Sie sind bereits in Gruppen zu je einem Thema
+vorsortiert. Schreibe je Gruppe eine kurze Überschrift (höchstens acht Wörter) und genau zwei Sätze, die das
+Wichtigste zusammenfassen. Du darfst Gruppen zusammenlegen, wenn sie dasselbe Thema haben, und Artikel weglassen,
+die nicht ins Thema passen. Verwende nur die angegebenen Artikel-IDs.
+
+Antworte nur mit einem JSON-Objekt in genau diesem Format, ohne Markdown:
+{"topics": [{"title": "Überschrift", "text": "Zwei Sätze.", "articleIds": [1, 2]}]}
+
+{{groups}}

@@ -131,6 +131,8 @@
 
       <NotificationSettingsCard />
 
+      <AiSettingsCard />
+
       <q-card flat bordered class="q-mb-md">
         <q-card-section>
           <div class="text-subtitle1 text-weight-medium">Bookmarklet „Seite speichern“</div>
@@ -197,6 +199,7 @@ import type { Settings } from '@/api/types';
 import { useSettingsStore } from '@/stores/settings';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
 import NotificationSettingsCard from '@/components/NotificationSettingsCard.vue';
+import AiSettingsCard from '@/components/AiSettingsCard.vue';
 import OpmlImportDialog from '@/components/OpmlImportDialog.vue';
 
 const $q = useQuasar();

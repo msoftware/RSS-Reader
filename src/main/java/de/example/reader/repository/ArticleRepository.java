@@ -2,6 +2,7 @@ package de.example.reader.repository;
 
 import de.example.reader.domain.Article;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -18,6 +19,17 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, Article
 
     @Query("select a from Article a left join fetch a.feed where a.id in :ids")
     List<Article> findAllWithFeed(@Param("ids") Collection<Long> ids);
+
+    /** Ungelesene Artikel einer Ansicht für den Digest (FA-K.8), neueste zuerst. */
+    @Query("""
+            select a from Article a join fetch a.feed f
+            where a.read = false and a.hidden = false and a.publishedAt >= :since
+              and (:feedId is null or f.id = :feedId) and (:folderId is null or f.folder.id = :folderId)
+            order by a.publishedAt desc, a.id desc
+            """)
+    List<Article> findDigestCandidates(@Param("since") Instant since, @Param("feedId") Long feedId,
+                                       @Param("folderId") Long folderId, Pageable page);
+
 
     @Query("""
             select a.feed.id, count(a) from Article a
