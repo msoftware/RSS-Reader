@@ -210,6 +210,12 @@ viele Regeln mit KI-Bedingung nutzt. Sonst bleibt das Feld leer.
 Prüfe nach einem Wechsel mit „Speichern und Verbindung testen“, ob die gelieferte Vektorlänge zu
 „Dimensionen“ passt. Ein Wechsel berechnet alle Vektoren neu.
 
+**Reasoning-Modelle** denken vor der Antwort nach, zum Beispiel `nvidia/nemotron-3.5-lightning` oder
+DeepSeek mit Standardeinstellung. Das Nachdenken kostet Tokens und Zeit, bringt beim Zusammenfassen aber
+wenig. Der Reader erkennt solche Modelle bei der ersten Antwort und gibt ihnen dann 8.000 Tokens Reserve
+fürs Nachdenken. Sie funktionieren also, antworten aber langsamer. Für die Funktionen des Readers sind
+Modelle ohne Reasoning die bessere Wahl.
+
 Kostenlose Modelle (Name endet auf `:free`) sind stark begrenzt und für Hintergrundjobs ungeeignet:
 Schon bei wenigen Anfragen pro Minute antworten sie mit „Zu viele Anfragen“.
 
@@ -339,6 +345,8 @@ im Tooltip ausgegrauter Knöpfe.
 | „Anfrage abgelehnt (HTTP 402)“ | Guthaben aufgebraucht oder Ausgabenlimit des Schlüssels erreicht. Bei OpenRouter aufladen oder das Limit erhöhen. |
 | „Anfrage abgelehnt (HTTP 404)“ beim Chat-Test | Das Modell gibt es unter diesem Namen nicht (mehr). Mit „Modelle vom Endpunkt laden“ den richtigen Namen wählen. |
 | „Zu viele Anfragen beim Anbieter (HTTP 429)“ | Das Modell ist gerade überlastet oder ein kostenloses Modell ist ausgeschöpft. Der Reader wartet und versucht es zweimal erneut. Bleibt es dabei, ein anderes Modell wählen. |
+| „Das Chat-Modell hat sein Limit von … Tokens aufgebraucht, ohne Text zu liefern“ | Ein Reasoning-Modell hat auch mit der Reserve nur nachgedacht. Ein Modell ohne Reasoning wählen, z. B. `anthropic/claude-haiku-5.5`. |
+| „Die Antwort des Chat-Modells enthält keinen Text (finish_reason: …)“ | Das Modell hat leer geantwortet. Erneut versuchen; tritt es häufig auf, ein anderes Modell wählen. |
 | „Das Modell liefert Vektoren der Länge … statt …“ | Das Embedding-Modell ignoriert `dimensions`. Den angezeigten Wert unter „Dimensionen“ eintragen und den Reader neu starten. |
 | „Neustart erforderlich“ | Die Dimension wurde geändert. Reader beenden und neu starten. |
 | Knöpfe zwei Minuten lang ausgegraut nach einem Netzwerkfehler | Der Reader pausiert nach Verbindungsfehlern kurz. Speichern der KI-Einstellungen hebt die Pause sofort auf. |

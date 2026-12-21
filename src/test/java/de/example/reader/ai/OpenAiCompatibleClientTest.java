@@ -190,4 +190,107 @@ class OpenAiCompatibleClientTest {
                 .isInstanceOf(AiException.class)
                 .extracting(e -> ((AiException) e).getReason()).isEqualTo(AiException.Reason.NETWORK);
     }
+
+    // Reasoning-Modelle: Nachdenken verbraucht max_tokens, dann fehlt der Text (finish_reason "length").
+
+    private int maxTokensOf(RecordedRequest request) {
+        return json.readTree(request.getBody().utf8()).path("max_tokens").asInt();
+    }
+
+    @Test
+    void reasoningModelThatRunsOutOfTokensIsRetriedOnceWithReserveAndRemembered() throws Exception {
+        server.enqueue(json(200, """
+                {"choices":[{"finish_reason":"length","message":{"role":"assistant","content":null,
+                  "reasoning":"Der Nutzer möchte eine Zusammenfassung …"}}],
+                 "usage":{"prompt_tokens":900,"completion_tokens":500}}"""));
+        server.enqueue(json(200, """
+                {"choices":[{"finish_reason":"stop","message":{"content":"- Kernpunkt",
+                  "reasoning":"…"}}],
+                 "usage":{"prompt_tokens":900,"completion_tokens":700}}"""));
+        server.enqueue(json(200, """
+                {"choices":[{"finish_reason":"stop","message":{"content":"- Noch einer"}}]}"""));
+        ChatOptions options = new ChatOptions(500, 0.2, false);
+
+        ChatResult first = client.chat(endpoint(5), "nvidia/denker", List.of(Message.user("x")), options);
+        assertThat(first.content()).isEqualTo("- Kernpunkt");
+        assertThat(first.tokensOut()).as("verbrauchte Tokens beider Versuche").isEqualTo(1200);
+        assertThat(maxTokensOf(server.takeRequest())).isEqualTo(500);
+        assertThat(maxTokensOf(server.takeRequest())).isEqualTo(500 + OpenAiCompatibleClient.REASONING_RESERVE);
+
+        client.chat(endpoint(5), "nvidia/denker", List.of(Message.user("y")), options);
+        assertThat(maxTokensOf(server.takeRequest())).as("gemerkt: gleich mit Reserve")
+                .isEqualTo(500 + OpenAiCompatibleClient.REASONING_RESERVE);
+    }
+
+    @Test
+    void modelThatShowsReasoningTokensGetsTheReserveNextTime() throws Exception {
+        server.enqueue(json(200, """
+                {"choices":[{"finish_reason":"stop","message":{"content":"Antwort"}}],
+                 "usage":{"completion_tokens":300,"completion_tokens_details":{"reasoning_tokens":250}}}"""));
+        server.enqueue(json(200, """
+                {"choices":[{"finish_reason":"stop","message":{"content":"Antwort"}}]}"""));
+        client.chat(endpoint(5), "m", List.of(Message.user("x")), new ChatOptions(400, 0.2, false));
+        client.chat(endpoint(5), "m", List.of(Message.user("x")), new ChatOptions(400, 0.2, false));
+        assertThat(maxTokensOf(server.takeRequest())).isEqualTo(400);
+        assertThat(maxTokensOf(server.takeRequest())).isEqualTo(400 + OpenAiCompatibleClient.REASONING_RESERVE);
+    }
+
+    @Test
+    void stillNoTextWithReserveExplainsTheTokenLimit() {
+        String empty = """
+                {"choices":[{"finish_reason":"length","message":{"content":""}}]}""";
+        server.enqueue(json(200, empty));
+        server.enqueue(json(200, empty));
+        assertThatThrownBy(() -> client.chat(endpoint(5), "m", List.of(Message.user("x")), new ChatOptions(100, 0, false)))
+                .isInstanceOf(AiException.class)
+                .hasMessageContaining("Limit von " + (100 + OpenAiCompatibleClient.REASONING_RESERVE) + " Tokens")
+                .hasMessageContaining("Reasoning");
+        assertThat(server.getRequestCount()).isEqualTo(2);
+    }
+
+    @Test
+    void emptyAnswerWithoutLengthLimitIsNotRetriedAndNamesTheFinishReason() {
+        server.enqueue(json(200, """
+                {"choices":[{"finish_reason":"stop","message":{"content":"   "}}]}"""));
+        assertThatThrownBy(() -> client.chat(endpoint(5), "m", List.of(Message.user("x")), new ChatOptions(100, 0, false)))
+                .isInstanceOf(AiException.class)
+                .hasMessageContaining("enthält keinen Text (finish_reason: stop)");
+        assertThat(server.getRequestCount()).isEqualTo(1);
+    }
+
+    @Test
+    void contentAsListOfPartsIsJoined() {
+        server.enqueue(json(200, """
+                {"choices":[{"message":{"content":[{"type":"reasoning","text":"intern"},
+                  {"type":"text","text":"- Eins"},{"type":"text","text":" und zwei"}]}}]}"""));
+        ChatResult result = client.chat(endpoint(5), "m", List.of(Message.user("x")), new ChatOptions(100, 0, false));
+        assertThat(result.content()).isEqualTo("- Eins und zwei");
+    }
+
+    @Test
+    void streamWithOnlyReasoningIsRetriedWithReserve() throws Exception {
+        String thinking = """
+                data: {"choices":[{"delta":{"role":"assistant","content":"","reasoning":"Hmm, "}}]}
+
+                data: {"choices":[{"delta":{"reasoning":"ich überlege"},"finish_reason":"length"}]}
+
+                data: [DONE]
+
+                """;
+        String answer = """
+                data: {"choices":[{"delta":{"content":"- Antwort"},"finish_reason":"stop"}]}
+
+                data: [DONE]
+
+                """;
+        server.enqueue(new MockResponse.Builder().code(200).addHeader("Content-Type", "text/event-stream").body(thinking).build());
+        server.enqueue(new MockResponse.Builder().code(200).addHeader("Content-Type", "text/event-stream").body(answer).build());
+        List<String> deltas = new ArrayList<>();
+        ChatResult result = client.chatStream(endpoint(5), "m", List.of(Message.user("x")),
+                new ChatOptions(800, 0.2, false), deltas::add);
+        assertThat(deltas).containsExactly("- Antwort");
+        assertThat(result.content()).isEqualTo("- Antwort");
+        assertThat(maxTokensOf(server.takeRequest())).isEqualTo(800);
+        assertThat(maxTokensOf(server.takeRequest())).isEqualTo(800 + OpenAiCompatibleClient.REASONING_RESERVE);
+    }
 }

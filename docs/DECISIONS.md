@@ -526,6 +526,20 @@ und Werbung bestehen; im aufgeklappten Artikel steht sie oben als „Video-Zusam
 lässt sich aufklappen. Bei YouTube-Artikeln ersetzt „Video zusammenfassen“ den Knopf „Zusammenfassen“, der
 nur die Beschreibung hätte. Die Aufrufe zählen zum Tageslimit.
 
+## Reasoning-Modelle
+
+Reasoning-Modelle (z. B. `nvidia/nemotron-3.5-lightning`) denken vor der Antwort nach, und diese Tokens
+zählen zu `max_tokens`. Mit den knappen Budgets der Funktionen (400 bis 500 Tokens) kam dann
+`finish_reason: "length"` ohne Text. Der Client schaltet das Nachdenken nicht ab: Der OpenRouter-Parameter
+`reasoning.effort: "none"` lehnen Modelle mit Pflicht-Reasoning ab, und andere OpenAI-kompatible Server
+kennen ihn nicht. Stattdessen wiederholt er eine Anfrage, die mit `length` ohne Text endet, einmal mit
+8.000 zusätzlichen Tokens und merkt sich Endpunkt und Modell (bis zum Neustart). Auch Reasoning-Text oder
+`completion_tokens_details.reasoning_tokens` in einer Antwort führt zur Reserve. `max_tokens` ist nur
+eine Obergrenze; bezahlt wird, was das Modell tatsächlich erzeugt, die Länge der Antwort regeln die
+Prompts. Beim Streaming ist die Wiederholung unsichtbar, weil ohne Text noch nichts angezeigt wurde. Ein
+leerer Text gilt als Fehler, und die Meldung nennt den `finish_reason`. Die Migration V9 gibt Videos, deren
+Zusammenfassung an der leeren Antwort gescheitert war, ihre Versuche zurück.
+
 ## Startzeit
 
 Gemessen auf dem Entwicklungsrechner (Windows 11, Java 21): `java -jar target/rss-reader.jar` startet

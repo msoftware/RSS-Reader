@@ -25,6 +25,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -33,6 +35,11 @@ import java.util.function.Supplier;
  * {@code POST /embeddings} und {@code GET /models}. Basis-URL und Schlüssel kommen bei jedem Aufruf aus den
  * Einstellungen, weil der Nutzer sie zur Laufzeit ändert. 429 und 5xx werden bis zu zweimal wiederholt,
  * mit wachsendem Abstand und unter Beachtung von {@code Retry-After}.
+ *
+ * <p>Reasoning-Modelle denken vor der Antwort nach, und diese Tokens zählen zu {@code max_tokens}. Ist das
+ * Budget damit aufgebraucht, kommt {@code finish_reason: "length"} ohne Text. Dann wird einmal mit
+ * {@link #REASONING_RESERVE} zusätzlichen Tokens wiederholt; das Modell wird gemerkt und bekommt die Reserve
+ * künftig gleich mit (bezahlt wird nur, was es tatsächlich verbraucht).
  */
 @Component
 public class OpenAiCompatibleClient {
@@ -59,12 +66,16 @@ public class OpenAiCompatibleClient {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAiCompatibleClient.class);
     static final int MAX_RETRIES = 2;
+    /** Zusätzliche Tokens für das Nachdenken von Reasoning-Modellen. */
+    static final int REASONING_RESERVE = 8_000;
     private static final int MAX_ERROR_LENGTH = 300;
 
     private final JsonMapper json;
     private final HttpClient httpClient;
     private final Duration retryBase;
     private final Duration maxRetryWait;
+    /** Endpunkt und Modell ({@code basis|modell}), die nachweislich vor der Antwort nachdenken. */
+    private final Set<String> reasoningModels = ConcurrentHashMap.newKeySet();
 
     public OpenAiCompatibleClient(JsonMapper json,
                                   @Value("${reader.ai.retry-base:1s}") Duration retryBase,
@@ -97,14 +108,33 @@ public class OpenAiCompatibleClient {
     }
 
     public ChatResult chat(AiEndpoint endpoint, String model, List<Message> messages, ChatOptions options) {
-        String body = chatBody(model, messages, options, false);
-        JsonNode root = withRetry(() -> exchange(endpoint, "POST", "/chat/completions", body, this::readJson));
-        JsonNode content = root.path("choices").path(0).path("message").path("content");
-        if (!content.isString()) {
-            throw invalid("Die Antwort des Chat-Modells enthält keinen Text.");
+        String key = reasoningKey(endpoint, model);
+        boolean reserve = reasoningModels.contains(key);
+        Integer wastedTokens = null;
+        while (true) {
+            int maxTokens = budget(options, reserve);
+            String body = chatBody(model, messages, options, maxTokens, false);
+            JsonNode root = withRetry(() -> exchange(endpoint, "POST", "/chat/completions", body, this::readJson));
+            JsonNode choice = root.path("choices").path(0);
+            JsonNode message = choice.path("message");
+            JsonNode usage = root.path("usage");
+            String text = text(message.path("content"));
+            String finish = choice.path("finish_reason").isString() ? choice.path("finish_reason").asString() : null;
+            if (thinks(message.path("reasoning"), usage)) {
+                remember(key, model);
+            }
+            if (text.isBlank()) {
+                if ("length".equals(finish) && !reserve) {
+                    remember(key, model);
+                    reserve = true;
+                    wastedTokens = intOrNull(usage, "completion_tokens");
+                    continue;
+                }
+                throw noText(finish, maxTokens);
+            }
+            return new ChatResult(text, intOrNull(usage, "prompt_tokens"),
+                    sum(intOrNull(usage, "completion_tokens"), wastedTokens));
         }
-        JsonNode usage = root.path("usage");
-        return new ChatResult(content.asString(), intOrNull(usage, "prompt_tokens"), intOrNull(usage, "completion_tokens"));
     }
 
     /**
@@ -113,38 +143,133 @@ public class OpenAiCompatibleClient {
      */
     public ChatResult chatStream(AiEndpoint endpoint, String model, List<Message> messages, ChatOptions options,
                                  Consumer<String> onDelta) {
-        String body = chatBody(model, messages, options, true);
-        return withRetry(() -> exchange(endpoint, "POST", "/chat/completions", body, response -> {
-            StringBuilder text = new StringBuilder();
-            Integer[] usage = new Integer[2];
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(response.getBody(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (!line.startsWith("data:")) {
-                        continue; // Kommentare wie ": OPENROUTER PROCESSING" und Leerzeilen
-                    }
-                    String data = line.substring(5).strip();
-                    if (data.equals("[DONE]")) {
-                        break;
-                    }
-                    JsonNode chunk = parse(data);
-                    if (chunk.has("error")) {
-                        throw new AiException(AiException.Reason.OTHER, "Der Anbieter meldet: " + errorText(chunk));
-                    }
-                    JsonNode delta = chunk.path("choices").path(0).path("delta").path("content");
-                    if (delta.isString() && !delta.asString().isEmpty()) {
-                        text.append(delta.asString());
-                        onDelta.accept(delta.asString());
-                    }
-                    if (chunk.path("usage").isObject()) {
-                        usage[0] = intOrNull(chunk.path("usage"), "prompt_tokens");
-                        usage[1] = intOrNull(chunk.path("usage"), "completion_tokens");
-                    }
+        String key = reasoningKey(endpoint, model);
+        boolean reserve = reasoningModels.contains(key);
+        while (true) {
+            int maxTokens = budget(options, reserve);
+            String body = chatBody(model, messages, options, maxTokens, true);
+            StreamResult result = withRetry(() -> exchange(endpoint, "POST", "/chat/completions", body,
+                    response -> readStream(response, onDelta)));
+            if (result.thinks()) {
+                remember(key, model);
+            }
+            if (result.text().isBlank()) {
+                // Ohne Text ist noch nichts angezeigt worden, eine Wiederholung ist also unsichtbar.
+                if ("length".equals(result.finish()) && !reserve) {
+                    remember(key, model);
+                    reserve = true;
+                    continue;
+                }
+                throw noText(result.finish(), maxTokens);
+            }
+            return new ChatResult(result.text(), result.tokensIn(), result.tokensOut());
+        }
+    }
+
+    private record StreamResult(String text, String finish, boolean thinks, Integer tokensIn, Integer tokensOut) {
+    }
+
+    private StreamResult readStream(ClientHttpResponse response, Consumer<String> onDelta) throws IOException {
+        StringBuilder text = new StringBuilder();
+        String finish = null;
+        boolean thinks = false;
+        Integer tokensIn = null;
+        Integer tokensOut = null;
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(response.getBody(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (!line.startsWith("data:")) {
+                    continue; // Kommentare wie ": OPENROUTER PROCESSING" und Leerzeilen
+                }
+                String data = line.substring(5).strip();
+                if (data.equals("[DONE]")) {
+                    break;
+                }
+                JsonNode chunk = parse(data);
+                if (chunk.has("error")) {
+                    throw new AiException(AiException.Reason.OTHER, "Der Anbieter meldet: " + errorText(chunk));
+                }
+                JsonNode choice = chunk.path("choices").path(0);
+                String delta = text(choice.path("delta").path("content"));
+                if (!delta.isEmpty()) {
+                    text.append(delta);
+                    onDelta.accept(delta);
+                }
+                if (thinks(choice.path("delta").path("reasoning"), chunk.path("usage"))) {
+                    thinks = true;
+                }
+                if (choice.path("finish_reason").isString()) {
+                    finish = choice.path("finish_reason").asString();
+                }
+                if (chunk.path("usage").isObject()) {
+                    tokensIn = intOrNull(chunk.path("usage"), "prompt_tokens");
+                    tokensOut = intOrNull(chunk.path("usage"), "completion_tokens");
                 }
             }
-            return new ChatResult(text.toString(), usage[0], usage[1]);
-        }));
+        }
+        return new StreamResult(text.toString(), finish, thinks, tokensIn, tokensOut);
+    }
+
+    /**
+     * Text einer Antwort: meist eine Zeichenkette, bei manchen Anbietern eine Liste von Teilen
+     * ({@code [{"type":"text","text":"…"}]}).
+     */
+    private static String text(JsonNode content) {
+        if (content.isString()) {
+            return content.asString();
+        }
+        StringBuilder text = new StringBuilder();
+        if (content.isArray()) {
+            content.forEach(part -> {
+                if (part.path("text").isString() && !"reasoning".equals(part.path("type").asString(""))) {
+                    text.append(part.path("text").asString());
+                }
+            });
+        }
+        return text.toString();
+    }
+
+    /** Hat das Modell nachgedacht? Reasoning-Text oder gezählte Reasoning-Tokens zeigen es an. */
+    private static boolean thinks(JsonNode reasoning, JsonNode usage) {
+        Integer tokens = intOrNull(usage.path("completion_tokens_details"), "reasoning_tokens");
+        return reasoning.isString() && !reasoning.asString().isBlank() || tokens != null && tokens > 0;
+    }
+
+    private static int budget(ChatOptions options, boolean reserve) {
+        return reserve ? options.maxTokens() + REASONING_RESERVE : options.maxTokens();
+    }
+
+    private static String reasoningKey(AiEndpoint endpoint, String model) {
+        return endpoint.baseUrl() + "|" + model;
+    }
+
+    private void remember(String key, String model) {
+        if (reasoningModels.add(key)) {
+            log.info("Modell {} denkt vor der Antwort nach; Anfragen bekommen {} Tokens Reserve.", model,
+                    REASONING_RESERVE);
+        }
+    }
+
+    private static AiException noText(String finish, int maxTokens) {
+        if ("length".equals(finish)) {
+            return new AiException(AiException.Reason.OTHER, "Das Chat-Modell hat sein Limit von " + maxTokens
+                    + " Tokens aufgebraucht, ohne Text zu liefern – vermutlich mit Nachdenken (Reasoning). "
+                    + "Wähle ein Modell ohne Reasoning.");
+        }
+        if ("content_filter".equals(finish)) {
+            return new AiException(AiException.Reason.OTHER,
+                    "Der Anbieter hat die Antwort des Chat-Modells gefiltert (content_filter).");
+        }
+        return new AiException(AiException.Reason.OTHER, "Die Antwort des Chat-Modells enthält keinen Text"
+                + (finish == null ? "." : " (finish_reason: " + finish + ")."));
+    }
+
+    private static Integer sum(Integer a, Integer b) {
+        if (a == null) {
+            return b;
+        }
+        return b == null ? a : Integer.valueOf(a + b);
     }
 
     /** Vektoren in der Reihenfolge der Eingaben. {@code dimensions} wird mitgeschickt, wenn größer 0. */
@@ -183,11 +308,12 @@ public class OpenAiCompatibleClient {
         return new EmbeddingResult(List.of(vectors), intOrNull(root.path("usage"), "prompt_tokens"));
     }
 
-    private String chatBody(String model, List<Message> messages, ChatOptions options, boolean stream) {
+    private String chatBody(String model, List<Message> messages, ChatOptions options, int maxTokens,
+                            boolean stream) {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("model", model);
         request.put("messages", messages.stream().map(m -> Map.of("role", m.role(), "content", m.content())).toList());
-        request.put("max_tokens", options.maxTokens());
+        request.put("max_tokens", maxTokens);
         request.put("temperature", options.temperature());
         if (options.json()) {
             request.put("response_format", Map.of("type", "json_object"));
