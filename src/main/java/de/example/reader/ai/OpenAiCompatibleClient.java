@@ -16,8 +16,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -27,6 +31,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -40,6 +49,14 @@ import java.util.function.Supplier;
  * Budget damit aufgebraucht, kommt {@code finish_reason: "length"} ohne Text. Dann wird einmal mit
  * {@link #REASONING_RESERVE} zusätzlichen Tokens wiederholt; das Modell wird gemerkt und bekommt die Reserve
  * künftig gleich mit (bezahlt wird nur, was es tatsächlich verbraucht).
+ *
+ * <p>Bei OpenRouter schaltet der Client das Nachdenken ab oder auf die kleinste Stufe ({@code reasoning}),
+ * soweit die Modellliste das für das Modell erlaubt: Für Zusammenfassen und Übersetzen bringt es wenig, und
+ * manche Modelle denken sonst, bis das Budget aufgebraucht ist.
+ *
+ * <p>Der Timeout aus den Einstellungen begrenzt ohne Streaming die ganze Antwort. Beim Streaming begrenzt er
+ * nur die Wartezeit bis zum Beginn der Antwort und zwischen zwei Zeilen: Lange Übersetzungen dürfen dauern,
+ * solange der Anbieter liefert.
  */
 @Component
 public class OpenAiCompatibleClient {
@@ -76,6 +93,21 @@ public class OpenAiCompatibleClient {
     private final Duration maxRetryWait;
     /** Endpunkt und Modell ({@code basis|modell}), die nachweislich vor der Antwort nachdenken. */
     private final Set<String> reasoningModels = ConcurrentHashMap.newKeySet();
+    /** Reasoning-Angaben der Modelle je Basis-URL, aus {@code GET /models} (nur OpenRouter). */
+    private final Map<String, ReasoningCatalog> reasoningCatalogs = new ConcurrentHashMap<>();
+    static final Duration CATALOG_TTL = Duration.ofHours(24);
+    private static final Duration CATALOG_RETRY = Duration.ofMinutes(10);
+    private static final List<String> EFFORTS = List.of("none", "minimal", "low", "medium", "high", "xhigh", "max");
+
+    private record ReasoningCatalog(Map<String, JsonNode> models, java.time.Instant expires) {
+    }
+
+    /** Schließt Streams, bei denen zu lange nichts ankommt. */
+    private static final ScheduledExecutorService WATCHDOG = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "ai-stream-watchdog");
+        t.setDaemon(true);
+        return t;
+    });
 
     public OpenAiCompatibleClient(JsonMapper json,
                                   @Value("${reader.ai.retry-base:1s}") Duration retryBase,
@@ -113,7 +145,7 @@ public class OpenAiCompatibleClient {
         Integer wastedTokens = null;
         while (true) {
             int maxTokens = budget(options, reserve);
-            String body = chatBody(model, messages, options, maxTokens, false);
+            String body = chatBody(model, messages, options, maxTokens, reasoning(endpoint, model), false);
             JsonNode root = withRetry(() -> exchange(endpoint, "POST", "/chat/completions", body, this::readJson));
             JsonNode choice = root.path("choices").path(0);
             JsonNode message = choice.path("message");
@@ -147,9 +179,8 @@ public class OpenAiCompatibleClient {
         boolean reserve = reasoningModels.contains(key);
         while (true) {
             int maxTokens = budget(options, reserve);
-            String body = chatBody(model, messages, options, maxTokens, true);
-            StreamResult result = withRetry(() -> exchange(endpoint, "POST", "/chat/completions", body,
-                    response -> readStream(response, onDelta)));
+            String body = chatBody(model, messages, options, maxTokens, reasoning(endpoint, model), true);
+            StreamResult result = withRetry(() -> stream(endpoint, body, onDelta));
             if (result.thinks()) {
                 remember(key, model);
             }
@@ -169,18 +200,103 @@ public class OpenAiCompatibleClient {
     private record StreamResult(String text, String finish, boolean thinks, Integer tokensIn, Integer tokensOut) {
     }
 
-    private StreamResult readStream(ClientHttpResponse response, Consumer<String> onDelta) throws IOException {
+    /** Gestreamte Anfrage direkt über den JDK-Client, mit Leerlauf-Timeout statt Gesamt-Timeout. */
+    private StreamResult stream(AiEndpoint endpoint, String body, Consumer<String> onDelta) {
+        Duration idle = Duration.ofSeconds(endpoint.timeoutSeconds());
+        HttpRequest.Builder request;
+        try {
+            request = HttpRequest.newBuilder(URI.create(endpoint.baseUrl() + "/chat/completions"));
+        } catch (IllegalArgumentException e) {
+            throw new AiException(AiException.Reason.OTHER, "Ungültige Basis-URL.");
+        }
+        HttpHeaders h = new HttpHeaders();
+        headers(h, endpoint);
+        h.setContentType(MediaType.APPLICATION_JSON);
+        h.forEach((name, values) -> values.forEach(value -> request.header(name, value)));
+        request.timeout(idle) // gilt bis zum Beginn der Antwort
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
+        HttpResponse<InputStream> response;
+        try {
+            response = httpClient.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
+        } catch (HttpTimeoutException e) {
+            throw timeout(endpoint);
+        } catch (IOException e) {
+            throw new AiException(AiException.Reason.NETWORK, "Der Anbieter ist nicht erreichbar: "
+                    + e.getClass().getSimpleName());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AiException(AiException.Reason.NETWORK, "Die Anfrage an den Anbieter wurde abgebrochen.");
+        }
+        IdleGuard guard = new IdleGuard(response.body(), idle);
+        try (InputStream in = response.body()) {
+            int status = response.statusCode();
+            if (status < 200 || status >= 300) {
+                throw httpError(status, in.readNBytes(16 * 1024),
+                        response.headers().firstValue(HttpHeaders.RETRY_AFTER).orElse(null), endpoint);
+            }
+            return readStream(in, guard, onDelta);
+        } catch (IOException e) {
+            if (guard.fired()) {
+                throw new AiException(AiException.Reason.TIMEOUT, "Der Anbieter hat " + endpoint.timeoutSeconds()
+                        + " s lang nichts mehr gesendet.");
+            }
+            throw new AiException(AiException.Reason.NETWORK, "Die Verbindung zum Anbieter ist abgebrochen: "
+                    + e.getClass().getSimpleName());
+        } finally {
+            guard.stop();
+        }
+    }
+
+    /** Schließt den Stream, wenn {@code idle} lang keine Zeile ankommt; jede Zeile setzt die Frist neu. */
+    private static final class IdleGuard {
+        private final InputStream in;
+        private final Duration idle;
+        private final AtomicBoolean fired = new AtomicBoolean();
+        private ScheduledFuture<?> pending;
+
+        IdleGuard(InputStream in, Duration idle) {
+            this.in = in;
+            this.idle = idle;
+            touch();
+        }
+
+        synchronized void touch() {
+            if (pending != null) {
+                pending.cancel(false);
+            }
+            pending = WATCHDOG.schedule(() -> {
+                fired.set(true);
+                try {
+                    in.close();
+                } catch (IOException ignored) {
+                    // Der Leser bekommt ohnehin eine IOException
+                }
+            }, idle.toMillis(), TimeUnit.MILLISECONDS);
+        }
+
+        synchronized void stop() {
+            if (pending != null) {
+                pending.cancel(false);
+            }
+        }
+
+        boolean fired() {
+            return fired.get();
+        }
+    }
+
+    private StreamResult readStream(InputStream in, IdleGuard guard, Consumer<String> onDelta) throws IOException {
         StringBuilder text = new StringBuilder();
         String finish = null;
         boolean thinks = false;
         Integer tokensIn = null;
         Integer tokensOut = null;
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(response.getBody(), StandardCharsets.UTF_8))) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
+                guard.touch(); // auch Kommentare wie ": OPENROUTER PROCESSING" halten die Verbindung
                 if (!line.startsWith("data:")) {
-                    continue; // Kommentare wie ": OPENROUTER PROCESSING" und Leerzeilen
+                    continue; // Kommentare und Leerzeilen
                 }
                 String data = line.substring(5).strip();
                 if (data.equals("[DONE]")) {
@@ -308,13 +424,75 @@ public class OpenAiCompatibleClient {
         return new EmbeddingResult(List.of(vectors), intOrNull(root.path("usage"), "prompt_tokens"));
     }
 
+    /**
+     * Parameter {@code reasoning} für OpenRouter: aus, wenn das Modell es erlaubt, sonst die kleinste Stufe.
+     * {@code null}, wenn das Modell nicht nachdenkt oder der Anbieter keine Angaben macht.
+     */
+    Map<String, Object> reasoning(AiEndpoint endpoint, String model) {
+        if (!providesReasoningInfo(endpoint)) {
+            return null;
+        }
+        JsonNode info = catalog(endpoint).get(model);
+        if (info == null || !info.isObject()) {
+            return null;
+        }
+        List<String> efforts = new ArrayList<>();
+        info.path("supported_efforts").forEach(e -> efforts.add(e.asString("")));
+        boolean mandatory = info.path("mandatory").asBoolean(false);
+        if (!mandatory && efforts.isEmpty()) {
+            return Map.of("enabled", false);
+        }
+        return EFFORTS.stream()
+                .filter(efforts::contains)
+                .filter(e -> !mandatory || !e.equals("none"))
+                .findFirst()
+                .<Map<String, Object>>map(e -> Map.of("effort", e))
+                .orElse(null);
+    }
+
+    /** Nur OpenRouter nennt in {@code GET /models}, ob und wie ein Modell nachdenkt. */
+    boolean providesReasoningInfo(AiEndpoint endpoint) {
+        try {
+            String host = URI.create(endpoint.baseUrl()).getHost();
+            return host != null && (host.equals("openrouter.ai") || host.endsWith(".openrouter.ai"));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private Map<String, JsonNode> catalog(AiEndpoint endpoint) {
+        ReasoningCatalog cached = reasoningCatalogs.get(endpoint.baseUrl());
+        java.time.Instant now = java.time.Instant.now();
+        if (cached != null && now.isBefore(cached.expires())) {
+            return cached.models();
+        }
+        Map<String, JsonNode> models = new java.util.HashMap<>();
+        Duration ttl = CATALOG_TTL;
+        try {
+            JsonNode root = exchange(endpoint, "GET", "/models", null, this::readJson);
+            root.path("data").forEach(m -> {
+                if (m.path("id").isString() && m.path("reasoning").isObject()) {
+                    models.put(m.path("id").asString(), m.path("reasoning"));
+                }
+            });
+        } catch (AiException e) {
+            log.debug("Modellliste für Reasoning-Angaben nicht abrufbar: {}", e.getMessage());
+            ttl = CATALOG_RETRY; // ohne Angaben geht es mit der Reserve weiter
+        }
+        reasoningCatalogs.put(endpoint.baseUrl(), new ReasoningCatalog(Map.copyOf(models), now.plus(ttl)));
+        return models;
+    }
+
     private String chatBody(String model, List<Message> messages, ChatOptions options, int maxTokens,
-                            boolean stream) {
+                            Map<String, Object> reasoning, boolean stream) {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("model", model);
         request.put("messages", messages.stream().map(m -> Map.of("role", m.role(), "content", m.content())).toList());
         request.put("max_tokens", maxTokens);
         request.put("temperature", options.temperature());
+        if (reasoning != null) {
+            request.put("reasoning", reasoning);
+        }
         if (options.json()) {
             request.put("response_format", Map.of("type", "json_object"));
         }
@@ -335,6 +513,7 @@ public class OpenAiCompatibleClient {
         factory.setReadTimeout(Duration.ofSeconds(endpoint.timeoutSeconds()));
         RestClient client = RestClient.builder().requestFactory(factory).build();
         String uri = endpoint.baseUrl() + path;
+        long start = System.nanoTime();
         try {
             RestClient.RequestBodySpec spec = client.method(org.springframework.http.HttpMethod.valueOf(method))
                     .uri(uri)
@@ -351,15 +530,21 @@ public class OpenAiCompatibleClient {
             }, true);
         } catch (ResourceAccessException e) {
             Throwable cause = e.getCause();
-            if (cause instanceof HttpTimeoutException || cause instanceof java.net.SocketTimeoutException) {
-                throw new AiException(AiException.Reason.TIMEOUT,
-                        "Der Anbieter hat nicht rechtzeitig geantwortet (Timeout " + endpoint.timeoutSeconds() + " s).");
+            boolean late = System.nanoTime() - start >= TimeUnit.SECONDS.toNanos(endpoint.timeoutSeconds());
+            // Nach Ablauf schließt Spring den Antwort-Stream; das Lesen endet dann mit einer IOException
+            if (cause instanceof HttpTimeoutException || cause instanceof java.net.SocketTimeoutException || late) {
+                throw timeout(endpoint);
             }
             throw new AiException(AiException.Reason.NETWORK, "Der Anbieter ist nicht erreichbar: "
                     + (cause == null ? e.getClass().getSimpleName() : cause.getClass().getSimpleName()));
         } catch (IllegalArgumentException e) {
             throw new AiException(AiException.Reason.OTHER, "Ungültige Basis-URL.");
         }
+    }
+
+    private static AiException timeout(AiEndpoint endpoint) {
+        return new AiException(AiException.Reason.TIMEOUT,
+                "Der Anbieter hat nicht rechtzeitig geantwortet (Timeout " + endpoint.timeoutSeconds() + " s).");
     }
 
     private static void headers(HttpHeaders h, AiEndpoint endpoint) {
@@ -376,7 +561,11 @@ public class OpenAiCompatibleClient {
     }
 
     private AiException httpError(int status, ClientHttpResponse response, AiEndpoint endpoint) throws IOException {
-        byte[] bytes = response.getBody().readNBytes(16 * 1024);
+        return httpError(status, response.getBody().readNBytes(16 * 1024),
+                response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER), endpoint);
+    }
+
+    private AiException httpError(int status, byte[] bytes, String retryAfter, AiEndpoint endpoint) {
         String detail = providerMessage(bytes, endpoint);
         String suffix = detail == null ? "" : ": " + detail;
         if (status == 401 || status == 403) {
@@ -386,7 +575,7 @@ public class OpenAiCompatibleClient {
         if (status == 429 || status >= 500) {
             return new AiException(AiException.Reason.RETRYABLE, (status == 429
                     ? "Zu viele Anfragen beim Anbieter (HTTP 429)" : "Fehler beim Anbieter (HTTP " + status + ")") + suffix,
-                    retryAfter(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)));
+                    retryAfter(retryAfter));
         }
         return new AiException(AiException.Reason.OTHER, "Anfrage abgelehnt (HTTP " + status + ")" + suffix);
     }

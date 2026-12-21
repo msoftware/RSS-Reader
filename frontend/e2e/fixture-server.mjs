@@ -136,7 +136,11 @@ function aiResponse(path, body, res) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     let parts = ['- Kernpunkt eins aus dem Artikel\n', '- Kernpunkt zwei mit **Fettdruck**'];
     if (prompt.startsWith('Übersetze')) {
-      parts = ['Neue Kaffeemaschine im Test\n\n', 'Die Maschine kocht schnell und leise.'];
+      parts = [
+        'Neue Kaffeemaschine im Test\n\n',
+        '<p>Die Maschine kocht schnell und leise.</p><table><tr><td>Lautstärke</td>',
+        '<td>leise</td></tr></table><ul><li>Schnell</li><li>Leise</li></ul><p><a href="#9">Test</a></p>',
+      ];
     } else if (prompt.includes('Frage: ')) {
       parts = ['Auf Island ist ein Vulkan ausgebrochen [1]. ', 'Der Flughafen ist gesperrt [1].'];
     }

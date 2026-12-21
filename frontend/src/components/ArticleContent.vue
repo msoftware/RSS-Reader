@@ -206,6 +206,13 @@
         <div v-if="translated.title" class="text-subtitle1 text-weight-medium q-mb-xs">
           {{ translated.title }}
         </div>
+        <!-- Allowlist-bereinigt in splitTranslation, fertige Übersetzungen auch im Backend -->
+        <div
+          v-if="translated.html"
+          class="article-content"
+          data-test="ai-translation-html"
+          v-html="translated.html"
+        ></div>
         <p v-for="(paragraph, i) in translated.paragraphs" :key="i" class="q-my-xs pre-line">
           {{ paragraph }}
         </p>
@@ -255,6 +262,7 @@ import AiSummary from '@/components/AiSummary.vue';
 import SimilarArticles from '@/components/SimilarArticles.vue';
 import { useReadAloud } from '@/composables/useReadAloud';
 import { htmlToSpeechText } from '@/utils/speech';
+import { splitTranslation } from '@/utils/translation';
 
 const props = defineProps<{ article: ArticleListItem }>();
 const articles = useArticlesStore();
@@ -353,19 +361,8 @@ const LANGUAGE_NAMES: Record<string, string> = {
   da: 'Dänischen',
 };
 const languageName = computed(() => LANGUAGE_NAMES[detail.value?.language ?? ''] ?? 'Original');
-/** Erste Zeile ist der übersetzte Titel, danach Absätze */
-const translated = computed(() => {
-  const text = translation.value?.text ?? '';
-  const [first = '', ...rest] = text.split('\n');
-  return {
-    title: first.trim(),
-    paragraphs: rest
-      .join('\n')
-      .split(/\n\s*\n/)
-      .map((p) => p.trim())
-      .filter((p) => p.length > 0),
-  };
-});
+/** Erste Zeile ist der übersetzte Titel, danach HTML (ältere Übersetzungen: Absätze) */
+const translated = computed(() => splitTranslation(translation.value?.text ?? ''));
 
 watch(
   () => [props.article.id, translationFeature.value.shown] as const,
@@ -384,7 +381,9 @@ const speaking = computed(() => readAloud.speakingId.value === props.article.id)
 const readText = computed(() => {
   const t = translation.value;
   if (t?.shown && !t.loading && !t.error && t.text) {
-    return t.text;
+    const { title, html, paragraphs } = translated.value;
+    const body = html ? htmlToSpeechText(html) : paragraphs.join('\n\n');
+    return [title, body].filter((s) => s.trim()).join('\n');
   }
   const content = detail.value?.content;
   const body = content ? htmlToSpeechText(content) : (props.article.summary ?? '');

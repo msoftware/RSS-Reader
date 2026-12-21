@@ -293,4 +293,136 @@ class OpenAiCompatibleClientTest {
         assertThat(maxTokensOf(server.takeRequest())).isEqualTo(800);
         assertThat(maxTokensOf(server.takeRequest())).isEqualTo(800 + OpenAiCompatibleClient.REASONING_RESERVE);
     }
+
+    // Streaming: der Timeout begrenzt Leerlauf, nicht die ganze Antwort
+
+    private static String sseLines(int count) {
+        StringBuilder sse = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            sse.append("data: {\"choices\":[{\"delta\":{\"content\":\"Teil ").append(i).append(" \"}}]}\n\n");
+        }
+        return sse.append("data: [DONE]\n\n").toString();
+    }
+
+    @Test
+    void streamMayTakeLongerThanTheTimeoutWhileDataKeepsComing() {
+        String sse = sseLines(12);
+        // etwa 60 Bytes alle 250 ms: insgesamt rund 3 s bei 1 s Timeout
+        server.enqueue(new MockResponse.Builder().code(200).addHeader("Content-Type", "text/event-stream")
+                .body(sse).throttleBody(60, 250, TimeUnit.MILLISECONDS).build());
+        long start = System.nanoTime();
+        ChatResult result = client.chatStream(endpoint(1), "m", List.of(Message.user("x")),
+                new ChatOptions(100, 0, false), d -> { });
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThan(Duration.ofMillis(1500));
+        assertThat(result.content()).startsWith("Teil 0 Teil 1").endsWith("Teil 11 ");
+    }
+
+    @Test
+    void streamThatStallsEndsWithIdleTimeout() {
+        // throttleBody zählt die Header mit: 300 Bytes reichen für Header und erste Zeile, dann 4 s Pause
+        String first = ": " + "x".repeat(100) + "\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"Anfang\"}}]}\n\n";
+        server.enqueue(new MockResponse.Builder().code(200).addHeader("Content-Type", "text/event-stream")
+                .body(first + sseLines(3)).throttleBody(300, 4, TimeUnit.SECONDS).build());
+        List<String> deltas = new ArrayList<>();
+        assertThatThrownBy(() -> client.chatStream(endpoint(1), "m", List.of(Message.user("x")),
+                new ChatOptions(100, 0, false), deltas::add))
+                .isInstanceOf(AiException.class)
+                .hasMessageContaining("1 s lang nichts mehr gesendet")
+                .extracting(e -> ((AiException) e).getReason()).isEqualTo(AiException.Reason.TIMEOUT);
+        assertThat(deltas).as("vor der Pause angekommen, danach nichts mehr").startsWith("Anfang")
+                .doesNotContain("Teil 2 ");
+    }
+
+    @Test
+    void streamWaitsOnlyTheTimeoutForTheResponseToBegin() {
+        server.enqueue(new MockResponse.Builder().code(200).addHeader("Content-Type", "text/event-stream")
+                .body(sseLines(1)).headersDelay(3, TimeUnit.SECONDS).build());
+        assertThatThrownBy(() -> client.chatStream(endpoint(1), "m", List.of(Message.user("x")),
+                new ChatOptions(100, 0, false), d -> { }))
+                .isInstanceOf(AiException.class)
+                .hasMessageContaining("nicht rechtzeitig")
+                .extracting(e -> ((AiException) e).getReason()).isEqualTo(AiException.Reason.TIMEOUT);
+    }
+
+    @Test
+    void streamSendsHeadersAndMapsHttpErrors() throws Exception {
+        server.enqueue(json(401, "{\"error\":{\"message\":\"No auth credentials found\"}}"));
+        assertThatThrownBy(() -> client.chatStream(endpoint(5), "m", List.of(Message.user("x")),
+                new ChatOptions(100, 0, false), d -> { }))
+                .isInstanceOf(AiException.class)
+                .hasMessageContaining("lehnt den API-Schlüssel ab (HTTP 401)")
+                .hasMessageNotContaining(KEY);
+        RecordedRequest request = server.takeRequest();
+        assertThat(request.getHeaders().get("Authorization")).isEqualTo("Bearer " + KEY);
+        assertThat(request.getHeaders().get("X-OpenRouter-Title")).isEqualTo("RSS Reader");
+        assertThat(request.getHeaders().get("Content-Type")).startsWith("application/json");
+        assertThat(json.readTree(request.getBody().utf8()).path("stream").asBoolean()).isTrue();
+    }
+
+    // OpenRouter: Nachdenken nach den Angaben der Modellliste abschalten oder klein halten
+
+    private static final String CATALOG = """
+            {"data":[
+              {"id":"nvidia/denker","reasoning":{"mandatory":false}},
+              {"id":"anthropic/stufen","reasoning":{"mandatory":false,"supported_efforts":["max","high","low","none"]}},
+              {"id":"x/pflicht","reasoning":{"mandatory":true,"supported_efforts":["high","medium","low"]}},
+              {"id":"x/pflicht-ohne-stufen","reasoning":{"mandatory":true}},
+              {"id":"x/klassisch"}]}""";
+
+    /** Behandelt den Testserver wie OpenRouter. */
+    private OpenAiCompatibleClient openRouterClient() {
+        return new OpenAiCompatibleClient(json, Duration.ofMillis(10), Duration.ofSeconds(5)) {
+            @Override
+            boolean providesReasoningInfo(AiEndpoint endpoint) {
+                return true;
+            }
+        };
+    }
+
+    private JsonNode chatRequestWith(OpenAiCompatibleClient c, String model) throws Exception {
+        server.enqueue(json(200, "{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"ok\"}}]}"));
+        c.chat(endpoint(5), model, List.of(Message.user("x")), new ChatOptions(100, 0, false));
+        RecordedRequest request = server.takeRequest();
+        if (request.getUrl().encodedPath().equals("/api/v1/models")) {
+            request = server.takeRequest(); // die Modellliste kommt vor dem ersten Chat
+        }
+        assertThat(request.getUrl().encodedPath()).isEqualTo("/api/v1/chat/completions");
+        return json.readTree(request.getBody().utf8());
+    }
+
+    @Test
+    void openRouterReasoningIsSwitchedOffOrMinimizedFromTheModelList() throws Exception {
+        OpenAiCompatibleClient c = openRouterClient();
+        server.enqueue(json(200, CATALOG));
+        JsonNode first = chatRequestWith(c, "nvidia/denker");
+        assertThat(first.path("reasoning").toString()).isEqualTo("{\"enabled\":false}");
+
+        assertThat(chatRequestWith(c, "anthropic/stufen").path("reasoning").toString())
+                .isEqualTo("{\"effort\":\"none\"}");
+        assertThat(chatRequestWith(c, "x/pflicht").path("reasoning").toString())
+                .isEqualTo("{\"effort\":\"low\"}");
+        assertThat(chatRequestWith(c, "x/pflicht-ohne-stufen").has("reasoning")).isFalse();
+        assertThat(chatRequestWith(c, "x/klassisch").has("reasoning")).isFalse();
+        assertThat(chatRequestWith(c, "x/unbekannt").has("reasoning")).isFalse();
+        assertThat(server.getRequestCount()).as("Modellliste nur einmal").isEqualTo(7);
+    }
+
+    @Test
+    void withoutModelListChatStillWorksWithoutReasoningParameter() throws Exception {
+        OpenAiCompatibleClient c = openRouterClient();
+        server.enqueue(json(503, "{\"error\":{\"message\":\"down\"}}"));
+        JsonNode body = chatRequestWith(c, "nvidia/denker");
+        assertThat(body.has("reasoning")).isFalse();
+    }
+
+    @Test
+    void otherProvidersGetNoModelListRequestAndNoReasoningParameter() throws Exception {
+        assertThat(client.providesReasoningInfo(new AiEndpoint("https://openrouter.ai/api/v1", null, null, null, 5)))
+                .isTrue();
+        assertThat(client.providesReasoningInfo(new AiEndpoint("http://localhost:11434/v1", null, null, null, 5)))
+                .isFalse();
+        JsonNode body = chatRequestWith(client, "nvidia/denker");
+        assertThat(body.has("reasoning")).isFalse();
+        assertThat(server.getRequestCount()).isEqualTo(1);
+    }
 }

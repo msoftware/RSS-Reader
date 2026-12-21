@@ -701,7 +701,8 @@ Gut zu wissen:
 
 Ist ein Artikel in einer anderen Sprache als deiner Ausgabesprache geschrieben, erscheint am
 aufgeklappten Artikel **„Übersetzen“**. Die Übersetzung ersetzt den Text, **„Original zeigen“**
-schaltet zurück. Übersetzungen werden gespeichert.
+schaltet zurück. Übersetzungen werden gespeichert. Tabellen, Listen, Zwischenüberschriften und Links
+bleiben erhalten; Bilder siehst du nur im Original.
 
 Der Reader erkennt Deutsch, Englisch, Französisch, Spanisch, Italienisch, Niederländisch,
 Portugiesisch, Polnisch, Schwedisch und Dänisch. Bei sehr kurzen Texten ist er unsicher und zeigt den

@@ -470,9 +470,16 @@ werden. „Testen“ und „Auf vorhandene anwenden“ prüfen Regeln mit KI-Bed
 **Übersetzung (FA-K.12).** Die Sprache eines Artikels schätzt das Backend aus Stoppwörtern
 (zehn Sprachen, ab 15 Wörtern, mit deutlichem Abstand zur zweitbesten); bei Unsicherheit gibt es keinen
 Knopf. „Übersetzen“ erscheint, wenn die erkannte Sprache von der Ausgabesprache der KI-Einstellungen
-abweicht. Übersetzt wird der Klartext mit Absätzen (höchstens 12.000 Zeichen, Hinweis bei Kürzung), nicht
-das HTML: So kann das Modell kein Markup einschleusen, und Bilder und Links bleiben im Original. Die
-erste Zeile ist der übersetzte Titel. Gespeichert wird wie bei FA-K.3; „Original zeigen“ schaltet zurück.
+abweicht. Übersetzt wird ein schlankes HTML (`TranslationHtml`), damit Tabellen, Listen, Überschriften und
+Links erhalten bleiben; der frühere Klartext machte aus Tabellen lose Zeilen. Bilder, eingebettete Inhalte
+und alle Attribute fallen weg, nur `colspan`/`rowspan` bleiben. Links werden zu Platzhaltern `href="#1"`:
+Das spart Tokens, und das Modell kann weder Adressen verfälschen noch eigene einschleusen. Gekürzt wird
+nur zwischen ganzen Blöcken (höchstens 16.000 Zeichen HTML, Antwort bis 8.000 Tokens, Hinweis bei Kürzung).
+Die Antwort bereinigt das Backend mit einer strengen jsoup-Allowlist und setzt nur bekannte Platzhalter
+wieder als Links ein. Während des Streamings kommt das HTML ungeprüft an; das Frontend baut es deshalb
+aus einer Allowlist mit neu erzeugten DOM-Knoten auf (`safeHtml`), statt es direkt einzusetzen. Die erste
+Zeile ist der übersetzte Titel als Text. Gespeichert wird wie bei FA-K.3; „Original zeigen“ schaltet
+zurück. Übersetzungen im alten Klartextformat zeigt das Frontend weiter als Absätze.
 
 **Vorlesen (FA-K.13)** nutzt `speechSynthesis` des Browsers in Satzstücken bis 220 Zeichen, weil lange
 Äußerungen in manchen Browsern abbrechen. Die Sprache kommt aus der Erkennung, bei gezeigter Übersetzung
@@ -539,6 +546,20 @@ eine Obergrenze; bezahlt wird, was das Modell tatsächlich erzeugt, die Länge d
 Prompts. Beim Streaming ist die Wiederholung unsichtbar, weil ohne Text noch nichts angezeigt wurde. Ein
 leerer Text gilt als Fehler, und die Meldung nennt den `finish_reason`. Die Migration V9 gibt Videos, deren
 Zusammenfassung an der leeren Antwort gescheitert war, ihre Versuche zurück.
+
+Die Reserve reichte nicht immer: Nemotron dachte beim Übersetzen eines langen HTML-Artikels auch mit
+16.000 Tokens nur nach. Bei OpenRouter steuert der Client das Nachdenken deshalb direkt. `GET /models`
+nennt je Modell `reasoning.mandatory` und `supported_efforts`; der Client holt die Liste einmal am Tag
+und schickt `reasoning: {"effort": "none"}`, wenn das Modell die Stufe kennt, `{"enabled": false}` bei
+Modellen ohne Stufen und Pflicht, sonst die kleinste erlaubte Stufe. Andere Anbieter bekommen den
+Parameter nicht, und ohne Modellliste geht es mit der Reserve weiter.
+
+**Timeouts beim Streaming.** Spring schließt bei gesetztem Read-Timeout den Antwort-Stream nach Ablauf,
+auch wenn noch Daten kommen; lange Übersetzungen brachen so nach 60 Sekunden mit „nicht erreichbar:
+IOException“ ab. Gestreamte Anfragen laufen deshalb direkt über den JDK-`HttpClient`: `HttpRequest.timeout`
+begrenzt die Wartezeit bis zum Beginn der Antwort, danach schließt ein Wächter den Stream nur, wenn so
+lange keine Zeile ankommt (auch Keep-alive-Kommentare zählen). Ohne Streaming begrenzt der Timeout weiter
+die ganze Antwort; läuft er dabei ab, heißt die Meldung jetzt „nicht rechtzeitig geantwortet“.
 
 ## Startzeit
 

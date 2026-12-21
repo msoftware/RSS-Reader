@@ -140,7 +140,7 @@ Aufklappen über **„Weitere Einstellungen“**:
 | **Tageslimit Chat-Aufrufe** | 200 | Höchstens so viele Chat-Aufrufe pro Tag (1 bis 100.000). Danach sind die Knöpfe bis Mitternacht ausgegraut, und die Hintergrundjobs pausieren. Embeddings zählen nicht mit. |
 | **Ausgabesprache** | Deutsch | In dieser Sprache schreibt das Modell Zusammenfassungen, Digest, Antworten und Übersetzungen. „Übersetzen“ erscheint an Artikeln in anderen Sprachen. |
 | **Schwelle für Dubletten** | 0,92 | Wie ähnlich sich zwei Artikel sein müssen, damit sie als dieselbe Meldung gebündelt werden (Kosinus-Ähnlichkeit, 0,5 bis 0,999). Höher = strenger. Bündelt der Reader zu viel, erhöhe auf 0,94; bündelt er zu wenig, senke auf 0,90. |
-| **Timeout Chat (s)** | 60 | So lange wartet der Reader auf eine Antwort (5 bis 600 Sekunden). Bei langsamen Modellen oder sehr langen Artikeln erhöhen. |
+| **Timeout Chat (s)** | 60 | So lange wartet der Reader auf eine Antwort (5 bis 600 Sekunden). Bei gestreamten Antworten (Zusammenfassung, Übersetzung, Frage stellen) gilt der Wert nur bis zum Beginn der Antwort und zwischen zwei Teilen; eine lange Übersetzung darf also länger dauern, solange Text kommt. Bei langsamen Modellen erhöhen. |
 | **Timeout Embeddings (s)** | 30 | Dasselbe für Embeddings (5 bis 600 Sekunden). |
 | **HTTP-Referer** | leer | Optional, nur für OpenRouter: Eine Adresse, unter der OpenRouter deine Anfragen in seinen Statistiken einer App zuordnet. Für den privaten Gebrauch leer lassen. |
 | **X-OpenRouter-Title** | leer | Optional: der App-Name dazu, z. B. „RSS Reader“. Leer lassen, wenn du nichts übermitteln willst. |
@@ -212,9 +212,10 @@ Prüfe nach einem Wechsel mit „Speichern und Verbindung testen“, ob die geli
 
 **Reasoning-Modelle** denken vor der Antwort nach, zum Beispiel `nvidia/nemotron-3.5-lightning` oder
 DeepSeek mit Standardeinstellung. Das Nachdenken kostet Tokens und Zeit, bringt beim Zusammenfassen aber
-wenig. Der Reader erkennt solche Modelle bei der ersten Antwort und gibt ihnen dann 8.000 Tokens Reserve
-fürs Nachdenken. Sie funktionieren also, antworten aber langsamer. Für die Funktionen des Readers sind
-Modelle ohne Reasoning die bessere Wahl.
+wenig. Bei OpenRouter schaltet der Reader das Nachdenken deshalb ab oder stellt es auf die kleinste
+Stufe, die das Modell erlaubt; die Angaben dazu holt er einmal am Tag aus der Modellliste. Denkt ein
+Modell trotzdem nach (oder bei anderen Anbietern), erkennt der Reader das bei der ersten Antwort und gibt
+ihm 8.000 Tokens Reserve. Am schnellsten und günstigsten sind trotzdem Modelle ohne Reasoning.
 
 Kostenlose Modelle (Name endet auf `:free`) sind stark begrenzt und für Hintergrundjobs ungeeignet:
 Schon bei wenigen Anfragen pro Minute antworten sie mit „Zu viele Anfragen“.
@@ -228,7 +229,7 @@ Zeichen. 1 Cent = 0,01 US-Dollar.
 | --- | --- | --- |
 | Zusammenfassung | Titel und bis zu 12.000 Zeichen Text | unter 0,05 Cent |
 | Video-Zusammenfassung | bis zu 30.000 Zeichen Transkript; ein Video von zehn Minuten hat etwa 2.000 bis 3.000 Tokens | etwa 0,05 Cent |
-| Übersetzung | bis zu 12.000 Zeichen, Antwort bis zu 4.000 Tokens | höchstens 0,3 Cent |
+| Übersetzung | Artikel als schlankes HTML (Tabellen, Listen, Links bleiben), bis zu 16.000 Zeichen, Antwort bis zu 8.000 Tokens | höchstens 0,5 Cent |
 | Digest | bis zu 100 Artikel mit je 300 Zeichen, Antwort bis zu 2.500 Tokens | etwa 0,2 Cent |
 | Frage stellen | Frage und bis zu 8 Artikel mit je 2.500 Zeichen | etwa 0,1 Cent |
 | KI-Bedingung | bis zu 20 Artikel je Anfrage, je Titel und 500 Zeichen | unter 0,05 Cent je Anfrage |

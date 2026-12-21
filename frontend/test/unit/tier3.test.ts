@@ -4,6 +4,7 @@ import type { AskSource } from '@/api/types';
 import { parseAnswer } from '@/utils/answer';
 import { hasAiCondition, normalizeOperator } from '@/utils/rules';
 import { speechChunks } from '@/utils/speech';
+import { safeHtml, splitTranslation } from '@/utils/translation';
 
 const source = (number: number, id: number): AskSource => ({
   number,
@@ -65,5 +66,52 @@ describe('KI-Bedingung (FA-E.2.8)', () => {
       hasAiCondition({ conditions: [{ field: 'AI', operator: 'MATCHES', value: 'Werbung' }] }),
     ).toBe(true);
     expect(hasAiCondition({ conditions: [] })).toBe(false);
+  });
+});
+
+describe('Übersetzung als HTML (FA-K.12)', () => {
+  it('behält Tabellen, Listen und sichere Links', () => {
+    const html = safeHtml(
+      '<h2>Daten</h2><table><tr><th>Merkmal</th><td colspan="2">Wert</td></tr></table>' +
+        '<ul><li>Eins</li></ul><a href="https://example.org/x">Link</a>',
+    );
+    expect(html).toContain('<h2>Daten</h2>');
+    expect(html).toContain(
+      '<table><tbody><tr><th>Merkmal</th><td colspan="2">Wert</td></tr></tbody></table>',
+    );
+    expect(html).toContain('<ul><li>Eins</li></ul>');
+    expect(html).toContain(
+      '<a href="https://example.org/x" target="_blank" rel="noopener noreferrer">Link</a>',
+    );
+  });
+
+  it('entfernt Skripte, Ereignisse, Bilder und unsichere Links', () => {
+    const html = safeHtml(
+      '<p onclick="x()" style="color:red">Text<script>alert(1)</script></p>' +
+        '<img src="x" onerror="alert(1)"><a href="javascript:alert(1)">böse</a><a href="#3">Platzhalter</a>' +
+        '<div><span>innen</span></div><iframe src="https://evil.example"></iframe><td rowspan="x">z</td>',
+    );
+    expect(html).toBe('<p>Text</p><a>böse</a><a>Platzhalter</a>innenz');
+  });
+
+  it('übersteht halb gestreamtes HTML', () => {
+    expect(safeHtml('<table><tr><td>Zelle')).toBe(
+      '<table><tbody><tr><td>Zelle</td></tr></tbody></table>',
+    );
+  });
+
+  it('trennt Titel und HTML, ältere Übersetzungen bleiben Absätze', () => {
+    const html = splitTranslation('Neue Modelle\n\n<p>Absatz</p><ul><li>Punkt</li></ul>');
+    expect(html).toEqual({
+      title: 'Neue Modelle',
+      html: '<p>Absatz</p><ul><li>Punkt</li></ul>',
+      paragraphs: [],
+    });
+    const plain = splitTranslation('Titel\n\nErster Absatz.\n\nZweiter Absatz.');
+    expect(plain).toEqual({
+      title: 'Titel',
+      html: '',
+      paragraphs: ['Erster Absatz.', 'Zweiter Absatz.'],
+    });
   });
 });

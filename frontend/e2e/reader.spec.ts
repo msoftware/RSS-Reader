@@ -468,7 +468,12 @@ test('KI Stufe 3: KI-Bedingung, Übersetzen, Vorlesen und Frage stellen', async 
   const translation = coffee.getByTestId('ai-translation');
   await expect(translation).toContainText('Neue Kaffeemaschine im Test');
   await expect(translation).toContainText('Die Maschine kocht schnell und leise.');
-  await expect(coffee.locator('.article-content')).toHaveCount(0);
+  // Struktur bleibt erhalten: Tabelle und Liste, der Platzhalter-Link ohne Adresse wird zu Text
+  const translatedHtml = translation.getByTestId('ai-translation-html');
+  await expect(translatedHtml.locator('table td')).toHaveText(['Lautstärke', 'leise']);
+  await expect(translatedHtml.locator('ul li')).toHaveText(['Schnell', 'Leise']);
+  await expect(translatedHtml.locator('a')).toHaveCount(0);
+  await expect(coffee.getByText('fast and quiet')).toHaveCount(0);
   await coffee.getByTestId('ai-show-original').click();
   await expect(coffee.locator('.article-content')).toContainText('fast and quiet');
 
