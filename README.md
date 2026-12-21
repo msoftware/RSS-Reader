@@ -12,7 +12,8 @@ dieselbe Meldung aus mehreren Abos, suchen nach Bedeutung, schreiben einen Diges
 „Wichtig für dich“, beantworten Fragen aus den gemerkten Artikeln, prüfen Regeln in normaler Sprache und
 übersetzen. Vorlesen läuft im Browser.
 
-Wie man den Reader im Alltag benutzt, erklärt die ausführliche [Anleitung](docs/ANLEITUNG.md).
+Wie man den Reader im Alltag benutzt, erklärt die ausführliche [Anleitung](docs/ANLEITUNG.md). Die
+Einrichtung der KI-Funktionen mit OpenRouter beschreibt [KI-Funktionen konfigurieren](docs/KI-KONFIGURATION.md).
 
 Backend: Spring Boot 4.2, Hibernate ORM 7, H2 (Datei), Flyway, ROME, jsoup, Hibernate Search mit Lucene.
 Frontend: Vue 3, Quasar 2, Pinia, Vue Router, Axios. Beides wird zu einem JAR gebaut.
@@ -243,6 +244,8 @@ wartet auf den Suchindex und misst das 95. Perzentil von `GET /api/articles`, `G
 ```
 ├── pom.xml, mvnw, mvnw.cmd
 ├── docs/DECISIONS.md            Entscheidungen, die das Anforderungsdokument offen lässt
+├── docs/ANLEITUNG.md            Anleitung für Nutzer
+├── docs/KI-KONFIGURATION.md     KI-Einrichtung mit OpenRouter
 ├── src/main/java/de/example/reader/
 │   ├── domain/                  JPA-Entitäten
 │   ├── repository/              Spring Data und Listenabfragen mit Cursor

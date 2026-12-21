@@ -589,6 +589,9 @@ Einen Zugang zu einem **OpenAI-kompatiblen Endpunkt**. Zwei typische Wege:
 
 ### Einrichten
 
+Die Kurzfassung folgt hier. Jedes Feld, empfohlene Modelle, Kosten und Fehlermeldungen erklärt
+[KI-Funktionen konfigurieren](KI-KONFIGURATION.md) ausführlich am Beispiel OpenRouter.
+
 1. Öffne **⋮ → Einstellungen → KI-Funktionen**.
 2. **Basis-URL**:
    - OpenRouter: `https://openrouter.ai/api/v1`
