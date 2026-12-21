@@ -14,6 +14,7 @@ import de.example.reader.process.FeedSettingsCodec;
 import de.example.reader.repository.ArticleRepository;
 import de.example.reader.rules.RuleOutcome;
 import de.example.reader.rules.RuleRunner;
+import de.example.reader.rules.RuleSubject;
 import de.example.reader.repository.FeedFolderRepository;
 import de.example.reader.repository.FeedRepository;
 import de.example.reader.search.IndexSyncService;
@@ -92,7 +93,7 @@ public class ArticleIngestService {
         }
         feeds.save(feed);
         // Keine Benachrichtigungen für die Artikel, die beim Abonnieren schon im Feed stehen
-        applyParsed(feed, response, parsed, now, null, false, Map.of());
+        applyParsed(feed, response, parsed, now, null, false, Map.of(), Map.of());
         return feed;
     }
 
@@ -126,6 +127,19 @@ public class ArticleIngestService {
     @Transactional
     public int applyFetch(Long feedId, FetchResponse response, ParsedFeed parsed, Instant now,
                           Map<String, String> fullTexts) {
+        return applyFetch(feedId, response, parsed, now, fullTexts, Map.of());
+    }
+
+    /**
+     * Übernimmt einen erfolgreichen Abruf.
+     *
+     * @param fullTexts  bereits geladene Volltexte je GUID (FA-K.1)
+     * @param aiVerdicts vorab eingeholte Antworten auf KI-Bedingungen je GUID (FA-E.2.8)
+     * @return Anzahl neuer Artikel
+     */
+    @Transactional
+    public int applyFetch(Long feedId, FetchResponse response, ParsedFeed parsed, Instant now,
+                          Map<String, String> fullTexts, Map<String, Map<String, Boolean>> aiVerdicts) {
         Feed feed = feeds.findById(feedId).orElse(null);
         if (feed == null) {
             return 0; // inzwischen abbestellt
@@ -136,12 +150,7 @@ public class ArticleIngestService {
             feed.setFeedUrl(response.permanentUrl());
         }
         String oldTitle = feed.getDisplayTitle();
-        // Einträge, die älter als die Aufbewahrungsdauer sind und fehlen, hat die Aufbewahrung gelöscht.
-        // Sie werden nicht erneut als ungelesen angelegt. Beim ersten Abruf eines Abos gilt das nicht.
-        Instant skipBefore = feed.getLastSuccessAt() == null
-                ? null
-                : now.minus(Duration.ofDays(settings.get().retentionDays()));
-        int created = applyParsed(feed, response, parsed, now, skipBefore, true, fullTexts);
+        int created = applyParsed(feed, response, parsed, now, skipBefore(feed, now), true, fullTexts, aiVerdicts);
         if (!Objects.equals(oldTitle, feed.getDisplayTitle())) {
             articles.updateFeedTitleSnapshot(feed.getId(), feed.getDisplayTitle());
             indexSync.reindexAfterCommit(articles.findIdsByFeed(feed.getId()));
@@ -174,8 +183,46 @@ public class ArticleIngestService {
         });
     }
 
+    /**
+     * Die Artikel, die ein Abruf neu anlegen würde, fertig verarbeitet, aber nicht gespeichert: für KI-Bedingungen,
+     * die vor der Schreib-Transaktion geprüft werden (FA-E.2.8). Schlüssel ist die GUID.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, RuleSubject> previewNew(Long feedId, ParsedFeed parsed, Instant now, Map<String, String> fullTexts) {
+        Feed feed = feeds.findById(feedId).orElse(null);
+        if (feed == null) {
+            return Map.of();
+        }
+        FeedProcessing processing = codec.processing(feed);
+        Instant skipBefore = skipBefore(feed, now);
+        Set<String> unknown = unknownGuids(feedId, parsed.entries());
+        Map<String, RuleSubject> result = new LinkedHashMap<>();
+        for (ParsedEntry entry : parsed.entries()) {
+            if (!unknown.contains(entry.guid()) || result.containsKey(entry.guid())
+                    || skipBefore != null && entry.publishedAt().isBefore(skipBefore)) {
+                continue;
+            }
+            Article article = new Article(feed, entry.guid(), TextUtils.sha256(entry.guid()), entry.publishedAt(), now);
+            String fullText = fullTexts.get(entry.guid());
+            if (fullText != null) {
+                article.setFullText(fullText);
+            }
+            copyContent(article, entry, processing);
+            result.put(entry.guid(), RuleSubject.of(article));
+        }
+        return result;
+    }
+
+    /**
+     * Einträge, die älter als die Aufbewahrungsdauer sind und fehlen, hat die Aufbewahrung gelöscht. Sie werden
+     * nicht erneut als ungelesen angelegt. Beim ersten Abruf eines Abos gilt das nicht.
+     */
+    private Instant skipBefore(Feed feed, Instant now) {
+        return feed.getLastSuccessAt() == null ? null : now.minus(Duration.ofDays(settings.get().retentionDays()));
+    }
+
     private int applyParsed(Feed feed, FetchResponse response, ParsedFeed parsed, Instant now, Instant skipBefore,
-                            boolean notify, Map<String, String> fullTexts) {
+                            boolean notify, Map<String, String> fullTexts, Map<String, Map<String, Boolean>> aiVerdicts) {
         FeedProcessing processing = codec.processing(feed);
         if (parsed.title() != null) {
             feed.setTitle(parsed.title());
@@ -231,7 +278,7 @@ public class ArticleIngestService {
             }
         }
         // FA-E.2.4: Duplikaterkennung → Regeln → Speichern und Indizieren
-        Map<Article, RuleOutcome> outcomes = ruleRunner.beforeSave(toSave, now);
+        Map<Article, RuleOutcome> outcomes = ruleRunner.beforeSave(toSave, now, aiVerdicts);
         articles.saveAll(toSave);
         // FA-E.8.3: Zähler überstehen die Aufbewahrungs-Löschung
         stats.recordNew(feed.getId(), toSave.stream().map(Article::getPublishedAt).toList());

@@ -1,5 +1,6 @@
 package de.example.reader.rules;
 
+import de.example.reader.ai.AiConditionService;
 import de.example.reader.domain.ActionType;
 import de.example.reader.domain.Article;
 import de.example.reader.domain.Feed;
@@ -40,6 +41,8 @@ public class RuleService {
     public static final int TEST_SAMPLE = 500;
     public static final int MAX_CONDITIONS = 20;
     public static final int MAX_ACTIONS = 10;
+    /** Höchstzahl der Artikel, die „Testen“ und „Auf vorhandene anwenden“ dem Modell vorlegen (FA-E.2.8). */
+    public static final int MAX_AI_ARTICLES = 100;
     private static final int BATCH = 500;
     private static final int CHUNK = 1000;
 
@@ -50,6 +53,7 @@ public class RuleService {
     private final ArticleRepository articles;
     private final SavedArticleRepository savedArticles;
     private final IndexSyncService indexSync;
+    private final AiConditionService aiConditions;
     private final Clock clock;
 
     @PersistenceContext
@@ -57,7 +61,8 @@ public class RuleService {
 
     public RuleService(RuleRepository rules, FeedRepository feeds, FeedFolderRepository feedFolders,
                        SaveFolderRepository saveFolders, ArticleRepository articles,
-                       SavedArticleRepository savedArticles, IndexSyncService indexSync, Clock clock) {
+                       SavedArticleRepository savedArticles, IndexSyncService indexSync,
+                       AiConditionService aiConditions, Clock clock) {
         this.rules = rules;
         this.feeds = feeds;
         this.feedFolders = feedFolders;
@@ -65,6 +70,7 @@ public class RuleService {
         this.articles = articles;
         this.savedArticles = savedArticles;
         this.indexSync = indexSync;
+        this.aiConditions = aiConditions;
         this.clock = clock;
     }
 
@@ -157,7 +163,8 @@ public class RuleService {
 
     /**
      * „Auf vorhandene anwenden“ (FA-E.2.6): führt die Aktionen außer Benachrichtigungen für alle
-     * passenden Artikel aus. Mit {@code dryRun} wird nur gezählt, für die Rückfrage im Editor.
+     * passenden Artikel aus. Mit {@code dryRun} wird nur gezählt, für die Rückfrage im Editor. Regeln mit
+     * KI-Bedingung gelten nur für die neuesten 500 Artikel, weil jeder Artikel eine Frage an das Modell kostet.
      *
      * @return Anzahl der Artikel, auf die die Regel zutrifft
      */
@@ -167,18 +174,29 @@ public class RuleService {
         Instant now = clock.instant();
         List<Long> matched = new ArrayList<>();
         long after = 0;
-        while (true) {
-            List<Article> batch = articles.findBatchAfter(after, Limit.of(BATCH));
-            if (batch.isEmpty()) {
-                break;
-            }
-            for (Article article : batch) {
-                if (rule.matches(RuleSubject.of(article), now)) {
-                    matched.add(article.getId());
+        if (rule.hasAi()) {
+            List<Article> sample = articles.findLatest(Limit.of(TEST_SAMPLE));
+            List<RuleSubject> subjects = sample.stream().map(RuleSubject::of).toList();
+            aiConditions.resolve(List.of(rule), subjects, now, MAX_AI_ARTICLES);
+            for (int i = 0; i < sample.size(); i++) {
+                if (rule.matches(subjects.get(i), now)) {
+                    matched.add(sample.get(i).getId());
                 }
             }
-            after = batch.getLast().getId();
-            em.clear();
+        } else {
+            while (true) {
+                List<Article> batch = articles.findBatchAfter(after, Limit.of(BATCH));
+                if (batch.isEmpty()) {
+                    break;
+                }
+                for (Article article : batch) {
+                    if (rule.matches(RuleSubject.of(article), now)) {
+                        matched.add(article.getId());
+                    }
+                }
+                after = batch.getLast().getId();
+                em.clear();
+            }
         }
         if (dryRun || matched.isEmpty()) {
             return matched.size();
@@ -242,14 +260,21 @@ public class RuleService {
     private RuleTestResult test(CompiledRule rule) {
         Instant now = clock.instant();
         List<Article> sample = articles.findLatest(Limit.of(TEST_SAMPLE));
+        List<RuleSubject> subjects = sample.stream().map(RuleSubject::of).toList();
+        RuleTestResult.AiCheck ai = null;
+        if (rule.hasAi()) {
+            AiConditionService.Result r = aiConditions.resolve(List.of(rule), subjects, now, MAX_AI_ARTICLES);
+            ai = new RuleTestResult.AiCheck(r.checked(), r.unchecked(), r.problem());
+        }
         List<RuleTestResult.Match> matches = new ArrayList<>();
-        for (Article article : sample) {
-            if (rule.matches(RuleSubject.of(article), now)) {
+        for (int i = 0; i < sample.size(); i++) {
+            Article article = sample.get(i);
+            if (rule.matches(subjects.get(i), now)) {
                 matches.add(new RuleTestResult.Match(article.getId(), article.getFeedTitle(), article.getTitle(),
                         article.getLink(), article.getPublishedAt()));
             }
         }
-        return new RuleTestResult(sample.size(), matches);
+        return new RuleTestResult(sample.size(), matches, ai);
     }
 
     private static boolean isFeedNotifyRule(Rule rule) {

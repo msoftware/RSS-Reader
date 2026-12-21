@@ -64,7 +64,7 @@
             emit-value
             map-options
             options-dense
-            :options="fieldOptions"
+            :options="fieldOptions(condition.field)"
             aria-label="Feld"
             data-test="rule-condition-field"
             @update:model-value="setField(index, $event)"
@@ -91,7 +91,7 @@
                 ? 'number'
                 : 'text'
             "
-            :placeholder="condition.operator === 'REGEX' ? 'z. B. ^Release \\d+' : ''"
+            :placeholder="placeholder(condition.field, condition.operator)"
             maxlength="500"
             aria-label="Wert"
             data-test="rule-condition-value"
@@ -210,6 +210,24 @@
           <q-toggle v-model="draft.enabled" label="Regel ist eingeschaltet" />
         </div>
 
+        <q-banner
+          v-if="hasAiCondition(draft)"
+          dense
+          rounded
+          class="bg-blue-1 text-blue-10 q-mt-sm"
+          data-test="rule-ai-hint"
+        >
+          <template #avatar><q-icon name="auto_awesome" color="blue-9" /></template>
+          Eine KI-Bedingung beschreibt in normaler Sprache, welche Artikel gemeint sind, z. B.
+          „Gesponserte Beiträge“. Das günstige Modell prüft sie erst nach allen anderen Bedingungen,
+          höchstens 20 Artikel je Anfrage. Ohne Antwort trifft sie nicht zu.
+          <span v-if="!filterFeature.available" class="text-weight-medium">
+            {{
+              filterFeature.reason ?? 'KI-Bedingungen sind in den KI-Einstellungen ausgeschaltet.'
+            }}
+          </span>
+        </q-banner>
+
         <q-banner v-if="error" dense class="bg-negative text-white q-mt-sm" data-test="rule-error">
           {{ error }}
         </q-banner>
@@ -217,6 +235,13 @@
         <div v-if="testResult" class="q-mt-md" data-test="rule-test-result">
           <div class="text-subtitle2">
             Trifft {{ testResult.matches.length }} von {{ testResult.checked }} neuesten Artikeln
+          </div>
+          <div v-if="testResult.ai" class="text-caption text-grey-8" data-test="rule-test-ai">
+            KI-Bedingung für {{ testResult.ai.checked }} Artikel geprüft<template
+              v-if="testResult.ai.unchecked > 0"
+              >, {{ testResult.ai.unchecked }} nicht geprüft</template
+            >.
+            <template v-if="testResult.ai.problem">{{ testResult.ai.problem }}</template>
           </div>
           <q-list dense separator class="q-mt-xs" style="max-height: 200px; overflow-y: auto">
             <q-item v-for="match in testResult.matches.slice(0, 50)" :key="match.id">
@@ -264,10 +289,12 @@ import { useDialogPluginComponent } from 'quasar';
 import { api } from '@/api/api';
 import type { ActionType, ConditionField, Rule, RuleDraft, RuleTestResult } from '@/api/types';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
+import { useAiStore } from '@/stores/ai';
 import { relativeDate } from '@/utils/date';
 import {
   ACTION_LABELS,
   FIELD_LABELS,
+  hasAiCondition,
   OPERATOR_LABELS,
   draftFromRule,
   emptyDraft,
@@ -295,10 +322,22 @@ const saving = ref(false);
 const testing = ref(false);
 const testResult = ref<RuleTestResult | null>(null);
 
-const fieldOptions = (Object.keys(FIELD_LABELS) as ConditionField[]).map((value) => ({
-  value,
-  label: FIELD_LABELS[value],
-}));
+const ai = useAiStore();
+const filterFeature = computed(() => ai.feature('filterRules'));
+
+/** „KI-Bedingung“ nur, wenn die Funktion eingeschaltet ist oder die Regel sie schon nutzt */
+function fieldOptions(current: ConditionField) {
+  return (Object.keys(FIELD_LABELS) as ConditionField[])
+    .filter((value) => value !== 'AI' || filterFeature.value.shown || current === 'AI')
+    .map((value) => ({ value, label: FIELD_LABELS[value] }));
+}
+
+function placeholder(field: ConditionField, operator: string) {
+  if (field === 'AI') {
+    return 'z. B. Gesponserte Beiträge';
+  }
+  return operator === 'REGEX' ? 'z. B. ^Release \\d+' : '';
+}
 const actionOptions = (Object.keys(ACTION_LABELS) as ActionType[]).map((value) => ({
   value,
   label: ACTION_LABELS[value],

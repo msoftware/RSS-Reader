@@ -1,5 +1,7 @@
 package de.example.reader.web.dto;
 
+import de.example.reader.ai.AiText;
+import de.example.reader.ai.LanguageGuess;
 import de.example.reader.domain.Article;
 import de.example.reader.domain.ArticleOrigin;
 
@@ -27,7 +29,9 @@ public record ArticleDto(
         ArticleOrigin origin,
         boolean fetchFailed,
         List<Long> saveFolderIds,
-        ArticleClusterDto cluster) {
+        ArticleClusterDto cluster,
+        /* Erkannte Sprache (ISO 639-1) für „Übersetzen“ und „Vorlesen“ (FA-K.12, FA-K.13), sonst null */
+        String language) {
 
     public static ArticleDto of(Article a, List<Long> saveFolderIds) {
         return of(a, saveFolderIds, null);
@@ -37,6 +41,14 @@ public record ArticleDto(
         return new ArticleDto(a.getId(), a.getFeedId(), a.getFeedTitle(), a.getTitle(), a.getLink(), a.getAuthor(),
                 a.getSummary(), a.getContent(), a.getImageUrl(), a.getPublishedAt(), a.isRead(), a.isStarred(),
                 a.getStarredAt(), a.isHidden(), a.getReadingTimeMinutes(), a.getVideoDurationSeconds(), a.getOrigin(), a.isFetchFailed(),
-                saveFolderIds, cluster);
+                saveFolderIds, cluster, language(a));
+    }
+
+    private static String language(Article a) {
+        String text = AiText.plain(a.getContent());
+        if (text.length() < 200) {
+            text = (a.getTitle() == null ? "" : a.getTitle()) + " " + AiText.plain(a.getSummary()) + " " + text;
+        }
+        return LanguageGuess.detect(text);
     }
 }

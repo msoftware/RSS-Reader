@@ -38,6 +38,7 @@ public class EmbeddingService {
     private final ArticleRepository articles;
     private final ArticleEmbeddingRepository embeddings;
     private final ClusterService clusters;
+    private final RankingService ranking;
     private final VectorIndex index;
     private final TransactionTemplate tx;
     private final Clock clock;
@@ -45,11 +46,13 @@ public class EmbeddingService {
     private volatile String lastError;
 
     public EmbeddingService(AiGateway gateway, ArticleRepository articles, ArticleEmbeddingRepository embeddings,
-                            ClusterService clusters, VectorIndex index, TransactionTemplate tx, Clock clock) {
+                            ClusterService clusters, RankingService ranking, VectorIndex index, TransactionTemplate tx,
+                            Clock clock) {
         this.gateway = gateway;
         this.articles = articles;
         this.embeddings = embeddings;
         this.clusters = clusters;
+        this.ranking = ranking;
         this.index = index;
         this.tx = tx;
         this.clock = clock;
@@ -109,6 +112,8 @@ public class EmbeddingService {
             if (s.features().duplicates() && s.embeddingDimensions() == index.dimension()) {
                 clusters.detect(saved);
             }
+            // FA-K.9: neue Artikel bekommen ihren Score, sobald das Embedding da ist
+            ranking.score(saved);
         }
         if (total > 0) {
             log.debug("{} Vektoren berechnet", total);

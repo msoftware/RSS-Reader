@@ -1,0 +1,7 @@
+Beantworte die Frage nur mit Hilfe der folgenden Artikel. Nenne nach jeder Aussage die Nummer der Quelle in eckigen
+Klammern, zum Beispiel [2]. Steht die Antwort nicht in den Artikeln, sage genau das und rate nicht. Antworte knapp,
+höchstens 200 Wörter; Aufzählungen beginnen mit "- ". Kein HTML.
+
+Frage: {{question}}
+
+{{articles}}

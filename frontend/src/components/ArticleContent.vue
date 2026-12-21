@@ -40,6 +40,44 @@
         <q-tooltip>{{ summaryFeature.reason ?? 'Kernpunkte mit KI zusammenfassen (z)' }}</q-tooltip>
       </div>
       <q-btn
+        v-if="translation?.shown"
+        flat
+        dense
+        no-caps
+        icon="undo"
+        label="Original zeigen"
+        data-test="ai-show-original"
+        @click.stop="ai.showOriginal(article.id)"
+      />
+      <div v-else-if="canTranslate">
+        <q-btn
+          flat
+          dense
+          no-caps
+          icon="translate"
+          label="Übersetzen"
+          :disable="!translationFeature.available && !translation"
+          data-test="ai-translate"
+          @click.stop="ai.translate(article.id)"
+        />
+        <q-tooltip>{{
+          translation
+            ? 'Gespeicherte Übersetzung zeigen'
+            : (translationFeature.reason ?? `Aus dem ${languageName} übersetzen`)
+        }}</q-tooltip>
+      </div>
+      <q-btn
+        v-if="readAloudShown"
+        flat
+        dense
+        no-caps
+        :icon="speaking ? 'stop' : 'volume_up'"
+        :label="speaking ? 'Vorlesen beenden' : 'Vorlesen'"
+        :disable="!speaking && !readText"
+        data-test="read-aloud"
+        @click.stop="toggleReadAloud"
+      />
+      <q-btn
         v-if="actions.currentSaveFolderId.value !== null"
         flat
         dense
@@ -103,6 +141,33 @@
       Die Seite ließ sich beim Speichern nicht laden. „Erneut laden“ versucht es noch einmal.
     </q-banner>
     <AiSummary v-if="summary" :state="summary" />
+    <div
+      v-if="translation?.shown"
+      class="ai-translation q-pa-sm q-mb-sm rounded-borders"
+      data-test="ai-translation"
+      aria-live="polite"
+    >
+      <div class="row items-center text-caption text-grey-8 q-mb-xs">
+        <q-icon name="translate" size="16px" class="q-mr-xs" />
+        <span>Übersetzung</span>
+        <q-spinner-dots v-if="translation.loading" size="18px" class="q-ml-sm" />
+        <span v-else-if="translation.cached" class="q-ml-xs">(gespeichert)</span>
+      </div>
+      <div v-if="translation.error" class="text-negative" data-test="ai-translation-error">
+        {{ translation.error }}
+      </div>
+      <template v-else>
+        <div v-if="translated.title" class="text-subtitle1 text-weight-medium q-mb-xs">
+          {{ translated.title }}
+        </div>
+        <p v-for="(paragraph, i) in translated.paragraphs" :key="i" class="q-my-xs pre-line">
+          {{ paragraph }}
+        </p>
+        <div v-if="translation.truncated" class="text-caption text-grey-8 q-mt-xs">
+          Nur der Anfang des Artikels wurde übersetzt.
+        </div>
+      </template>
+    </div>
     <div v-if="article.cluster?.sources.length" class="text-caption text-grey-8 q-mb-sm">
       Dieselbe Meldung auch bei:
       <template v-for="(source, i) in article.cluster.sources" :key="source.id">
@@ -124,14 +189,16 @@
       <q-skeleton type="text" width="85%" />
     </div>
     <!-- Inhalt ist im Backend mit jsoup bereinigt (FA-2.6) -->
-    <div v-else-if="detail?.content" class="article-content" v-html="detail.content"></div>
-    <div v-else class="text-grey-8">Dieser Artikel hat keinen Inhalt.</div>
+    <template v-else-if="!translation?.shown || translation.error">
+      <div v-if="detail?.content" class="article-content" v-html="detail.content"></div>
+      <div v-else class="text-grey-8">Dieser Artikel hat keinen Inhalt.</div>
+    </template>
     <SimilarArticles v-if="similarFeature.available" :article-id="article.id" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useQuasar } from 'quasar';
 import type { ArticleListItem } from '@/api/types';
 import { useArticlesStore } from '@/stores/articles';
@@ -139,6 +206,8 @@ import { useArticleActions } from '@/composables/useArticleActions';
 import { useAiStore } from '@/stores/ai';
 import AiSummary from '@/components/AiSummary.vue';
 import SimilarArticles from '@/components/SimilarArticles.vue';
+import { useReadAloud } from '@/composables/useReadAloud';
+import { htmlToSpeechText } from '@/utils/speech';
 
 const props = defineProps<{ article: ArticleListItem }>();
 const articles = useArticlesStore();
@@ -151,6 +220,86 @@ const ai = useAiStore();
 const summaryFeature = computed(() => ai.feature('summary'));
 const similarFeature = computed(() => ai.feature('similar'));
 const summary = computed(() => ai.summaries[props.article.id]);
+
+// Übersetzung (FA-K.12): nur bei erkannter fremder Sprache
+const translationFeature = computed(() => ai.feature('translation'));
+const translation = computed(() => ai.translations[props.article.id]);
+const outputLanguage = computed(() => ai.status?.outputLanguage ?? null);
+const canTranslate = computed(() => {
+  const language = detail.value?.language;
+  return (
+    translationFeature.value.shown &&
+    !!language &&
+    !!outputLanguage.value &&
+    language !== outputLanguage.value
+  );
+});
+const LANGUAGE_NAMES: Record<string, string> = {
+  de: 'Deutschen',
+  en: 'Englischen',
+  fr: 'Französischen',
+  es: 'Spanischen',
+  it: 'Italienischen',
+  nl: 'Niederländischen',
+  pt: 'Portugiesischen',
+  pl: 'Polnischen',
+  sv: 'Schwedischen',
+  da: 'Dänischen',
+};
+const languageName = computed(() => LANGUAGE_NAMES[detail.value?.language ?? ''] ?? 'Original');
+/** Erste Zeile ist der übersetzte Titel, danach Absätze */
+const translated = computed(() => {
+  const text = translation.value?.text ?? '';
+  const [first = '', ...rest] = text.split('\n');
+  return {
+    title: first.trim(),
+    paragraphs: rest
+      .join('\n')
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .filter((p) => p.length > 0),
+  };
+});
+
+watch(
+  () => [props.article.id, translationFeature.value.shown] as const,
+  ([id, shown]) => {
+    if (shown) {
+      void ai.loadCachedTranslation(id);
+    }
+  },
+  { immediate: true },
+);
+
+// Vorlesen (FA-K.13): im Browser, die Übersetzung, wenn sie gezeigt wird
+const readAloud = useReadAloud();
+const readAloudShown = computed(() => readAloud.supported && ai.feature('readAloud').shown);
+const speaking = computed(() => readAloud.speakingId.value === props.article.id);
+const readText = computed(() => {
+  const t = translation.value;
+  if (t?.shown && !t.loading && !t.error && t.text) {
+    return t.text;
+  }
+  const content = detail.value?.content;
+  const body = content ? htmlToSpeechText(content) : (props.article.summary ?? '');
+  return [props.article.title ?? '', body].filter((s) => s.trim()).join('\n');
+});
+
+function toggleReadAloud() {
+  if (speaking.value) {
+    readAloud.stop();
+    return;
+  }
+  const t = translation.value;
+  const lang = t?.shown && !t.error ? outputLanguage.value : (detail.value?.language ?? null);
+  readAloud.speak(props.article.id, readText.value, lang);
+}
+
+onBeforeUnmount(() => {
+  if (speaking.value) {
+    readAloud.stop();
+  }
+});
 
 // Gespeicherte Zusammenfassung erscheint beim Öffnen sofort (FA-K.3)
 watch(
@@ -190,3 +339,17 @@ function removePage() {
   });
 }
 </script>
+
+<style scoped>
+.ai-translation {
+  background: rgba(38, 162, 105, 0.06);
+  border-left: 3px solid #26a269;
+}
+.body--dark .ai-translation {
+  background: rgba(87, 227, 137, 0.08);
+  border-left-color: #57e389;
+}
+.pre-line {
+  white-space: pre-line;
+}
+</style>

@@ -177,8 +177,8 @@ in Blöcken zu 500 und ändert sie per Massen-Update. Benachrichtigungen werden 
 nur dafür gelten. Wird ein Speicherordner gelöscht, entfällt die Aktion „dort speichern“ (die Regel
 bleibt). Beides löst die Datenbank über Fremdschlüssel bzw. eine gezielte Löschabfrage.
 
-**KI-Bedingung (FA-E.2.8)** fehlt: Sie baut auf den KI-Filterregeln aus FA-K.11 (Stufe 3) auf, die nicht
-umgesetzt sind.
+**KI-Bedingung (FA-E.2.8)** ist das Feld `AI` mit dem Operator `MATCHES` („trifft zu“); Details stehen
+unter „KI-Erweiterungen“ bei FA-K.11.
 
 ## Benachrichtigungen (Abschnitt 10.3)
 
@@ -342,11 +342,10 @@ einen Feed-Ordner, mit Tooltip je Tag und einer Tabelle für Screenreader.
 
 ## KI-Erweiterungen (Abschnitt 9)
 
-**Umfang.** Umgesetzt sind die Meilensteine 8 bis 10: Anbindung, Stufe 1 (FA-K.1 bis FA-K.4) und
-Stufe 2 (FA-K.5 bis FA-K.8). Stufe 3 (FA-K.9 bis FA-K.13: Ranking, Fragen, KI-Filterregeln,
-Übersetzung, Vorlesen) ist „Kann“ und fehlt, ebenso ihre Tabellen (`ReadingSignal`, `FilterRule`) und
-Endpunkte (`/translation`, `/ask`, `/filter-rules`, `/signals`, `sort=relevance`). FA-K.1 („Volltext
-laden“) gibt es seit Abschnitt 10.6 je Abo und ohne KI.
+**Umfang.** Umgesetzt sind die Meilensteine 8 bis 11: Anbindung, Stufe 1 (FA-K.1 bis FA-K.4), Stufe 2
+(FA-K.5 bis FA-K.8) und Stufe 3 (FA-K.9 bis FA-K.13). FA-K.1 („Volltext laden“) gibt es seit Abschnitt
+10.6 je Abo und ohne KI. Statt der Tabelle `FilterRule` mit `Article.hiddenByRuleId` nutzt FA-K.11 die
+Regel-Engine (FA-E.2.8), siehe unten; `/filter-rules` gibt es deshalb nicht.
 
 **Eigener Client statt Spring AI.** `OpenAiCompatibleClient` nutzt `RestClient` mit dem JDK-HttpClient
 und spricht nur `GET /models`, `POST /chat/completions` (auch gestreamt) und `POST /embeddings`. Basis-URL,
@@ -424,6 +423,61 @@ Gruppen mit Titel und Anfang des Textes und darf sie zusammenlegen; Artikel ohne
 einzeln. Die Antwort wird gegen ein JSON-Schema geprüft und bei einem Fehler einmal neu
 angefordert. Unbekannte IDs fallen weg. „Abgedeckte Artikel als gelesen markieren“ nimmt nur die IDs aus
 den Themen.
+
+**Wichtig für dich (FA-K.9).** Signale liegen in `reading_signal` mit dem Schlüssel (Artikel, Art) statt
+einer eigenen ID: Dasselbe Signal zweimal zählt einmal. Positiv sind Stern und Speichern (vom Backend
+erfasst) sowie „Original öffnen“ und Aufklappen in der kompakten Ansicht; negativ ist Überscrollen,
+ebenfalls nur in der kompakten Ansicht, weil man in der ausführlichen beim Scrollen mitliest. Ein
+Artikel mit einem positiven Signal gilt als positiv, auch wenn er zuvor überscrollt wurde. Die
+Oberfläche sendet Aufklappen, Öffnen und Überscrollen gebündelt an `POST /api/ai/signals` (beim
+Verlassen per `sendBeacon`); ist die Funktion aus, werden keine Signale gesammelt. Trainiert wird
+nachts um 3:30 Uhr (`reader.ai.ranking-cron`) oder über „Jetzt trainieren“, ab 50 positiven und
+10 negativen Artikeln mit aktuellem Vektor, höchstens 5.000 je Klasse (die neuesten). Das Modell ist eine
+logistische Regression auf dem Vektor plus einem Bias je Abo, klassengewichtet und mit L2-Regularisierung,
+in Java ohne Bibliothek (Gradientenabstieg über alle Daten, 300 Runden). Es liegt in `ranking_model`
+(eine Zeile) und gilt nur für das Embedding-Modell und die Dimension, mit denen es trainiert wurde.
+Nach dem Training berechnet es `article.rank_score` für alle Artikel mit Vektor neu; neue Vektoren
+bekommen ihren Score sofort. `sort=relevance` sortiert nach Score, Artikel ohne Score zuletzt, mit
+eigenem Cursor (`S…`); es gilt für „Alle Artikel“, Abos und Feed-Ordner, nicht für Sammlungen. Die
+Sortierung wird wie „Neueste/Älteste zuerst“ gespeichert; solange kein passendes Modell da ist,
+sortiert die Oberfläche nach „Neueste zuerst“. Für die Sortierung gibt es keinen Index (sie läuft über
+`coalesce`); mit 100.000 Artikeln bleibt das p95 der Listen trotzdem unter 200 ms. Die Signale
+verlassen den Rechner nicht.
+
+**Fragen (FA-K.10).** `POST /api/ai/ask` antwortet als SSE-Stream: zuerst `sources` mit den nummerierten
+Quellen, dann `delta`, am Ende `done` oder `failure`; die Oberfläche liest ihn per `fetch`, weil
+`EventSource` kein POST kann. Gesucht wird nur in Artikeln mit Stern, in Speicherordnern und in
+gespeicherten Seiten: Volltexttreffer (ein Wort der Frage genügt) und, wenn Embeddings da sind, die
+ähnlichsten Vektoren, verbunden per Reciprocal Rank Fusion; die besten acht gehen mit je höchstens
+2.500 Zeichen an das Chat-Modell. Ohne solche Artikel oder ohne Treffer antwortet die App selbst, ohne
+Anbieter. Antworten werden wie Digests gespeichert (30 Tage), dieselbe Frage zu denselben Quellen kostet
+also nichts. Fragen sind höchstens 500 Zeichen lang.
+
+**KI-Bedingung (FA-K.11, FA-E.2.8).** Eine Bedingung „KI-Bedingung trifft zu“ mit einer Beschreibung wie
+„Gesponserte Beiträge“; die Aktionen sind die der Regel-Engine, nicht nur „ausblenden“ und „als gelesen
+markieren“. Sie wird zuletzt geprüft: Das Modell wird nur gefragt, wenn die übrigen Bedingungen das
+Ergebnis offenlassen (bei „alle“ müssen sie zutreffen, bei „eine“ darf keine zutreffen). Beim Abruf
+werden die neuen Artikel vor der Schreib-Transaktion verarbeitet und die offenen Fragen gestellt, damit ein
+langsamer Anbieter keine Datenbankverbindung hält: günstiges Modell, höchstens 20 Artikel je Anfrage
+(Titel und 500 Zeichen Text), JSON `{"matches": [...]}` mit Schema-Prüfung und einem zweiten Versuch,
+höchstens 100 Artikel je Abruf. Antworten werden je Beschreibung und Artikeltext gespeichert, sodass
+„Testen“, „Auf vorhandene anwenden“ und ein erneuter Abruf nichts kosten. Ohne Antwort (Funktion aus,
+Tageslimit, Fehler) trifft die Bedingung nicht zu: Im Zweifel bleibt ein Artikel sichtbar. Beim ersten
+Abruf eines neuen Abos wird das Modell nicht gefragt, wie dort auch keine Benachrichtigungen gesendet
+werden. „Testen“ und „Auf vorhandene anwenden“ prüfen Regeln mit KI-Bedingung nur an den neuesten
+500 Artikeln und legen dem Modell höchstens 100 vor; das Ergebnis nennt, wie viele ungeprüft blieben.
+
+**Übersetzung (FA-K.12).** Die Sprache eines Artikels schätzt das Backend aus Stoppwörtern
+(zehn Sprachen, ab 15 Wörtern, mit deutlichem Abstand zur zweitbesten); bei Unsicherheit gibt es keinen
+Knopf. „Übersetzen“ erscheint, wenn die erkannte Sprache von der Ausgabesprache der KI-Einstellungen
+abweicht. Übersetzt wird der Klartext mit Absätzen (höchstens 12.000 Zeichen, Hinweis bei Kürzung), nicht
+das HTML: So kann das Modell kein Markup einschleusen, und Bilder und Links bleiben im Original. Die
+erste Zeile ist der übersetzte Titel. Gespeichert wird wie bei FA-K.3; „Original zeigen“ schaltet zurück.
+
+**Vorlesen (FA-K.13)** nutzt `speechSynthesis` des Browsers in Satzstücken bis 220 Zeichen, weil lange
+Äußerungen in manchen Browsern abbrechen. Die Sprache kommt aus der Erkennung, bei gezeigter Übersetzung
+aus der Ausgabesprache. Weil kein Anbieter beteiligt ist, ist der Schalter unabhängig vom Hauptschalter
+und vom Endpunkt; ohne Web Speech API fehlt der Knopf.
 
 ## Startzeit
 

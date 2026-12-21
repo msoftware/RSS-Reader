@@ -38,7 +38,7 @@ public class SettingsService {
                 oneOf(values.get(VIEW_MODE), Set.of("expanded", "compact"), d.viewMode()),
                 bool(values.get(AUTO_MARK_READ), d.autoMarkRead()),
                 bool(values.get(UNREAD_ONLY), d.unreadOnly()),
-                oneOf(values.get(SORT_ORDER), Set.of("newest", "oldest"), d.sortOrder()),
+                oneOf(values.get(SORT_ORDER), Set.of("newest", "oldest", "relevance"), d.sortOrder()),
                 integer(values.get(REFRESH_INTERVAL), d.refreshIntervalMinutes()),
                 integer(values.get(RETENTION_DAYS), d.retentionDays()),
                 bool(values.get(DARK_MODE), d.darkMode()),
@@ -53,7 +53,7 @@ public class SettingsService {
             Object value = entry.getValue();
             String stored = switch (key) {
                 case VIEW_MODE -> requireOneOf(key, value, Set.of("expanded", "compact"));
-                case SORT_ORDER -> requireOneOf(key, value, Set.of("newest", "oldest"));
+                case SORT_ORDER -> requireOneOf(key, value, Set.of("newest", "oldest", "relevance"));
                 case AUTO_MARK_READ, UNREAD_ONLY, DARK_MODE, SHOW_VIDEO_DURATION -> requireBoolean(key, value);
                 case REFRESH_INTERVAL -> requireInt(key, value, 5, 1440);
                 case RETENTION_DAYS -> requireInt(key, value, 1, 3650);

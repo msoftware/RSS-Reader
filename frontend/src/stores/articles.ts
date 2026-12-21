@@ -4,6 +4,8 @@ import { api, beaconMarkRead, beaconOpened } from '@/api/api';
 import type { Article, ArticleListItem, SortOrder } from '@/api/types';
 import { createMarkReadQueue, type MarkReadQueue } from '@/composables/useMarkReadOnScroll';
 import { useSubscriptionsStore } from './subscriptions';
+import { useAiStore } from './ai';
+import { useSettingsStore } from './settings';
 
 export const PAGE_SIZE = 50;
 
@@ -112,6 +114,18 @@ export const useArticlesStore = defineStore('articles', () => {
   function openedOriginal(id: number) {
     markRead(id);
     reportOpened(id);
+    useAiStore().signal(id, 'OPEN_ORIGINAL');
+  }
+
+  /**
+   * Nur überscrollt (FA-K.9): zählt als negatives Signal, aber nur in der kompakten Ansicht. In der
+   * ausführlichen Ansicht liest man beim Scrollen mit.
+   */
+  function scrolledPast(id: number) {
+    markRead(id);
+    if (useSettingsStore().settings.viewMode === 'compact') {
+      useAiStore().signal(id, 'SKIPPED');
+    }
   }
 
   async function fetchPage(currentView: ArticleView, cursor: string | null, page: number) {
@@ -366,6 +380,9 @@ export const useArticlesStore = defineStore('articles', () => {
     openId.value = id;
     markRead(id);
     reportOpened(id);
+    if (useSettingsStore().settings.viewMode === 'compact') {
+      useAiStore().signal(id, 'EXPAND');
+    }
     await loadDetail(id);
   }
 
@@ -530,6 +547,7 @@ export const useArticlesStore = defineStore('articles', () => {
     find,
     markRead,
     reportOpened,
+    scrolledPast,
     openedOriginal,
     refetchPage,
     deletePage,

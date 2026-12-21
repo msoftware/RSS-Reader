@@ -45,6 +45,22 @@
 
         <q-space />
 
+        <div v-if="askFeature.shown" class="gt-xs">
+          <q-btn
+            flat
+            dense
+            round
+            icon="question_answer"
+            aria-label="Frage stellen"
+            :disable="!askFeature.available"
+            data-test="ask-open"
+            @click="openAsk"
+          />
+          <q-tooltip>{{
+            askFeature.reason ?? 'Frage an deine Artikel mit Stern und gespeicherten Artikel'
+          }}</q-tooltip>
+        </div>
+
         <q-btn
           flat
           dense
@@ -144,6 +160,16 @@
                   settings.settings.unreadOnly ? 'Alle anzeigen' : 'Nur ungelesene'
                 }}</q-item-section>
               </q-item>
+              <q-item
+                v-if="askFeature.shown"
+                clickable
+                class="xs"
+                :disable="!askFeature.available"
+                @click="openAsk"
+              >
+                <q-item-section avatar><q-icon name="question_answer" /></q-item-section>
+                <q-item-section>Frage stellen</q-item-section>
+              </q-item>
               <q-item clickable :to="{ name: 'stats' }" data-test="menu-stats">
                 <q-item-section avatar><q-icon name="insights" /></q-item-section>
                 <q-item-section>Statistiken</q-item-section>
@@ -217,6 +243,7 @@ import AddFeedDialog from '@/components/AddFeedDialog.vue';
 import OpmlImportDialog from '@/components/OpmlImportDialog.vue';
 import ShortcutsDialog from '@/components/ShortcutsDialog.vue';
 import SavePageDialog from '@/components/SavePageDialog.vue';
+import AskDialog from '@/components/AskDialog.vue';
 
 const $q = useQuasar();
 const route = useRoute();
@@ -224,6 +251,12 @@ const router = useRouter();
 const settings = useSettingsStore();
 const subscriptions = useSubscriptionsStore();
 const ai = useAiStore();
+const askFeature = computed(() => ai.feature('ask'));
+
+/** „Frage stellen“ (FA-K.10) */
+function openAsk() {
+  $q.dialog({ component: AskDialog });
+}
 const articles = useArticlesStore();
 const actions = useArticleActions();
 

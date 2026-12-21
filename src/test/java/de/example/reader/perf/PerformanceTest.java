@@ -62,12 +62,16 @@ class PerformanceTest {
         }
         assertThat(indexInitializer.isIndexing()).as("Suchindex nach 15 Minuten nicht fertig").isFalse();
         assertThat(jdbc.queryForObject("select count(*) from article", Long.class)).isGreaterThanOrEqualTo(100_000L);
+        // Scores für „Wichtig für dich“ (FA-K.9), wie nach einem Training; ein Teil ohne Score
+        jdbc.update("update article set rank_score = case when mod(id, 10) = 0 then null else rand() end "
+                + "where rank_score is null");
         // Aufwärmen: JIT, Verbindungs-Pool und je Abfrageform die Indexseiten der Datenbank. Gemessen wird
         // der laufende Betrieb, nicht der allererste Aufruf nach dem Start.
         for (int i = 0; i < 20; i++) {
             get("/api/articles?size=50");
             get("/api/articles?size=50&unreadOnly=false");
             get("/api/articles?size=50&sort=oldest");
+            get("/api/articles?size=50&sort=relevance");
             get("/api/articles?size=50&feedId=" + (i + 1));
             get("/api/articles?size=50&feedFolderId=" + (i % 10 + 1));
             get("/api/articles?size=50&starred=true");
@@ -83,6 +87,9 @@ class PerformanceTest {
                 () -> "/api/articles?size=50",
                 () -> "/api/articles?size=50&unreadOnly=false",
                 () -> "/api/articles?size=50&sort=oldest",
+                () -> "/api/articles?size=50&sort=relevance",
+                () -> "/api/articles?size=50&unreadOnly=false&sort=relevance",
+                () -> "/api/articles?size=50&sort=relevance&feedFolderId=" + (1 + random.nextInt(10)),
                 () -> "/api/articles?size=50&feedId=" + (1 + random.nextInt(200)),
                 () -> "/api/articles?size=50&feedFolderId=" + (1 + random.nextInt(10)),
                 () -> "/api/articles?size=50&starred=true",

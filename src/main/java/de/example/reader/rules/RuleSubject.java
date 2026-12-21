@@ -6,7 +6,9 @@ import de.example.reader.domain.Feed;
 import org.jsoup.Jsoup;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Die Werte eines Artikels, gegen die Regeln geprüft werden. Der Klartext des Inhalts entsteht erst bei Bedarf. */
 public final class RuleSubject {
@@ -22,6 +24,8 @@ public final class RuleSubject {
     private final Instant publishedAt;
     private final Integer readingTimeMinutes;
     private String contentText;
+    /** Antworten des Modells auf KI-Bedingungen, je Beschreibung (FA-E.2.8). */
+    private final Map<String, Boolean> aiVerdicts = new HashMap<>();
 
     public RuleSubject(Long feedId, Long folderId, String title, String contentHtml, String summary, String author,
                        String link, List<String> categories, Instant publishedAt) {
@@ -77,8 +81,42 @@ public final class RuleSubject {
             case SUMMARY -> summary;
             case AUTHOR -> author;
             case LINK -> link;
-            case CATEGORY, PUBLISHED, READING_TIME -> throw new IllegalArgumentException("Kein Textfeld: " + field);
+            case CATEGORY, PUBLISHED, READING_TIME, AI -> throw new IllegalArgumentException("Kein Textfeld: " + field);
         };
+    }
+
+    /** Antwort auf eine KI-Bedingung; {@code null}, wenn das Modell nicht gefragt wurde. */
+    public Boolean aiVerdict(String condition) {
+        return aiVerdicts.get(condition);
+    }
+
+    public void setAiVerdict(String condition, boolean matches) {
+        aiVerdicts.put(condition, matches);
+    }
+
+    public Map<String, Boolean> aiVerdicts() {
+        return aiVerdicts;
+    }
+
+    public RuleSubject withAiVerdicts(Map<String, Boolean> verdicts) {
+        if (verdicts != null) {
+            aiVerdicts.putAll(verdicts);
+        }
+        return this;
+    }
+
+    public String title() {
+        return title;
+    }
+
+    /** Text für die Prüfung durch das Modell: Zusammenfassung, sonst Anfang des Inhalts. */
+    public String aiSnippet(int maxChars) {
+        String text = summary == null || summary.isBlank() ? contentText() : Jsoup.parseBodyFragment(summary).text();
+        if (text == null) {
+            return "";
+        }
+        text = text.strip();
+        return text.length() > maxChars ? text.substring(0, maxChars) : text;
     }
 
     private String contentText() {

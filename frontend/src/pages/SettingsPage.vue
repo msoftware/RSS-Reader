@@ -56,10 +56,7 @@
               emit-value
               map-options
               label="Sortierung"
-              :options="[
-                { label: 'Neueste zuerst', value: 'newest' },
-                { label: 'Älteste zuerst', value: 'oldest' },
-              ]"
+              :options="sortOptions"
               @update:model-value="save({ sortOrder: $event })"
             />
           </div>
@@ -191,12 +188,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { copyToClipboard, useQuasar } from 'quasar';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/api';
 import type { Settings } from '@/api/types';
 import { useSettingsStore } from '@/stores/settings';
+import { useAiStore } from '@/stores/ai';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
 import NotificationSettingsCard from '@/components/NotificationSettingsCard.vue';
 import AiSettingsCard from '@/components/AiSettingsCard.vue';
@@ -206,6 +204,16 @@ const $q = useQuasar();
 const router = useRouter();
 const settings = useSettingsStore();
 const subscriptions = useSubscriptionsStore();
+const ai = useAiStore();
+
+/** „Wichtig für dich“ (FA-K.9) nur, wenn die Funktion eingeschaltet ist oder schon gewählt wurde */
+const sortOptions = computed(() => [
+  { label: 'Neueste zuerst', value: 'newest' },
+  { label: 'Älteste zuerst', value: 'oldest' },
+  ...(ai.feature('ranking').shown || settings.settings.sortOrder === 'relevance'
+    ? [{ label: 'Wichtig für dich', value: 'relevance' }]
+    : []),
+]);
 
 /**
  * FA-E.4.5: öffnet /save mit Adresse und Titel der aktuellen Seite in einem neuen Tab. Blockiert

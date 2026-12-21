@@ -1,0 +1,9 @@
+Übersetze den folgenden Artikel vollständig in die Ausgabesprache. Schreibe in die erste Zeile nur den übersetzten
+Titel, dann eine Leerzeile, dann den übersetzten Text. Behalte die Absätze bei; Listenpunkte beginnen mit "- ".
+Kein HTML, keine Anmerkungen, keine Einleitung, nichts weglassen.
+
+<article>
+Titel: {{title}}
+
+{{text}}
+</article>

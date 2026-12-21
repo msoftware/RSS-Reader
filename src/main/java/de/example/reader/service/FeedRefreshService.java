@@ -1,5 +1,6 @@
 package de.example.reader.service;
 
+import de.example.reader.ai.AiConditionService;
 import de.example.reader.domain.Feed;
 import de.example.reader.domain.SourceType;
 import de.example.reader.fetch.FetchException;
@@ -15,6 +16,9 @@ import de.example.reader.process.FullTextLoader;
 import de.example.reader.process.ScraperConfig;
 import de.example.reader.process.WebFeedParser;
 import de.example.reader.repository.FeedRepository;
+import de.example.reader.rules.CompiledRule;
+import de.example.reader.rules.RuleRunner;
+import de.example.reader.rules.RuleSubject;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +49,8 @@ public class FeedRefreshService {
     private static final Duration MAX_INTERVAL = Duration.ofHours(24);
     /** Höchstzahl der Volltexte je Abruf; die übrigen neuen Artikel behalten den Feed-Inhalt. */
     static final int MAX_FULL_TEXTS = 30;
+    /** Höchstzahl der Artikel je Abruf, die dem Modell für KI-Bedingungen vorgelegt werden (FA-E.2.8). */
+    static final int MAX_AI_ARTICLES = 100;
 
     private final FeedRepository feeds;
     private final HttpFetcher fetcher;
@@ -54,13 +60,16 @@ public class FeedRefreshService {
     private final WebFeedParser webParser;
     private final FullTextLoader fullTextLoader;
     private final FeedSettingsCodec codec;
+    private final RuleRunner ruleRunner;
+    private final AiConditionService aiConditions;
     private final Clock clock;
     private final ExecutorService executor;
     private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
 
     public FeedRefreshService(FeedRepository feeds, HttpFetcher fetcher, FeedParser parser, ArticleIngestService ingest,
                               SettingsService settings, WebFeedParser webParser, FullTextLoader fullTextLoader,
-                              FeedSettingsCodec codec, Clock clock, FetchProperties properties) {
+                              FeedSettingsCodec codec, RuleRunner ruleRunner, AiConditionService aiConditions,
+                              Clock clock, FetchProperties properties) {
         this.feeds = feeds;
         this.fetcher = fetcher;
         this.parser = parser;
@@ -69,6 +78,8 @@ public class FeedRefreshService {
         this.webParser = webParser;
         this.fullTextLoader = fullTextLoader;
         this.codec = codec;
+        this.ruleRunner = ruleRunner;
+        this.aiConditions = aiConditions;
         this.clock = clock;
         AtomicInteger counter = new AtomicInteger();
         this.executor = Executors.newFixedThreadPool(properties.parallelism(), r -> {
@@ -169,7 +180,8 @@ public class FeedRefreshService {
             if (processing.fullText()) {
                 fullTexts = loadFullTexts(feedId, parsed, processing);
             }
-            int created = ingest.applyFetch(feedId, response, parsed, now, fullTexts);
+            Map<String, Map<String, Boolean>> aiVerdicts = aiVerdicts(feedId, parsed, now, fullTexts);
+            int created = ingest.applyFetch(feedId, response, parsed, now, fullTexts, aiVerdicts);
             logFetch(feedId, name, "OK", created, start);
             return new RefreshOutcome(feedId, "OK", created, null);
         } catch (FetchException e) {
@@ -208,6 +220,27 @@ public class FeedRefreshService {
             }
         }
         return links.isEmpty() ? Map.of() : fullTextLoader.loadAll(links, processing);
+    }
+
+    /**
+     * Antworten auf KI-Bedingungen für die neuen Artikel, eingeholt vor der Schreib-Transaktion, damit ein
+     * langsamer Anbieter keine Datenbankverbindung blockiert (FA-E.2.8).
+     */
+    private Map<String, Map<String, Boolean>> aiVerdicts(Long feedId, ParsedFeed parsed, Instant now,
+                                                         Map<String, String> fullTexts) {
+        List<CompiledRule> rules = ruleRunner.activeRules();
+        if (!AiConditionService.anyAi(rules) || aiConditions.unavailableReason() != null) {
+            return Map.of();
+        }
+        Map<String, RuleSubject> subjects = ingest.previewNew(feedId, parsed, now, fullTexts);
+        aiConditions.resolve(rules, List.copyOf(subjects.values()), now, MAX_AI_ARTICLES);
+        Map<String, Map<String, Boolean>> result = new LinkedHashMap<>();
+        subjects.forEach((guid, subject) -> {
+            if (!subject.aiVerdicts().isEmpty()) {
+                result.put(guid, subject.aiVerdicts());
+            }
+        });
+        return result;
     }
 
     private static void logFetch(Long feedId, String name, String status, int created, long start) {

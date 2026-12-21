@@ -48,6 +48,13 @@ public class SemanticSearch {
      * entfernte fallen weg.
      */
     public List<Long> nearest(String query, Collection<Long> feedIds, int k) {
+        List<VectorIndex.Hit> hits = index.nearestHits(queryVector(query), k,
+                new VectorIndex.Filter(feedIds, null, null, null, null));
+        return relevant(hits);
+    }
+
+    /** Normierter Vektor einer Suchanfrage oder Frage; die letzten 100 bleiben im Speicher. */
+    public float[] queryVector(String query) {
         AiSettings s = gateway.settings();
         String key = s.embeddingModel() + '|' + s.embeddingDimensions() + '|' + query;
         float[] vector;
@@ -60,7 +67,11 @@ public class SemanticSearch {
                 queryCache.put(key, vector);
             }
         }
-        List<VectorIndex.Hit> hits = index.nearestHits(vector, k, new VectorIndex.Filter(feedIds, null, null, null, null));
+        return vector;
+    }
+
+    /** Treffer, die nah genug an der Anfrage liegen; die Liste ist nach Ähnlichkeit absteigend sortiert. */
+    public static List<Long> relevant(List<VectorIndex.Hit> hits) {
         if (hits.isEmpty()) {
             return List.of();
         }

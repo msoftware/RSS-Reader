@@ -122,7 +122,7 @@ const listKey = computed(() => JSON.stringify(articles.view) + String(articles.l
 const markReadOnScroll = useMarkReadOnScroll(scrollEl, {
   enabled: () => settings.settings.autoMarkRead && !articles.isSearch,
   shouldSkip: (id) => articles.shouldSkipAutoRead(id),
-  onScrolledPast: (id) => articles.markRead(id),
+  onScrolledPast: (id) => articles.scrolledPast(id),
 });
 
 const vReadMarker: Directive<HTMLElement> = {

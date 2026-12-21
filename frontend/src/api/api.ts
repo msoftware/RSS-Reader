@@ -3,7 +3,12 @@ import type {
   AiSettings,
   AiSettingsUpdate,
   AiStatus,
+  AiAnswer,
   AiSummary,
+  AiTranslation,
+  AskSource,
+  RankingStatus,
+  ReadingSignalType,
   AiTestResult,
   Article,
   ArticlePage,
@@ -148,10 +153,13 @@ export const api = {
   deleteRule: (id: number) => http.delete(`/rules/${id}`).then(() => undefined),
   reorderRules: (ids: number[]) => http.put('/rules/order', { ids }).then(() => undefined),
   testRule: (draft: RuleDraft) =>
-    http.post<RuleTestResult>('/rules/test', draft).then((r) => r.data),
+    // Mit KI-Bedingung fragt das Backend das Modell (FA-E.2.8)
+    http.post<RuleTestResult>('/rules/test', draft, { timeout: AI_TIMEOUT }).then((r) => r.data),
   applyRule: (id: number, dryRun: boolean) =>
     http
-      .post<{ updated: number }>(`/rules/${id}/apply`, null, { params: { dryRun } })
+      .post<{
+        updated: number;
+      }>(`/rules/${id}/apply`, null, { params: { dryRun }, timeout: AI_TIMEOUT })
       .then((r) => r.data.updated),
 
   savePage: (url: string, title: string | null, saveFolderIds: number[]) =>
@@ -191,24 +199,48 @@ export const api = {
     http.get<SimilarArticle[]>(`/ai/articles/${id}/similar`).then((r) => r.data),
   folderSuggestions: (id: number) =>
     http.get<FolderSuggestion[]>(`/ai/articles/${id}/folder-suggestions`).then((r) => r.data),
+  /** Gespeicherte Übersetzung ohne neuen Aufruf; null, wenn es keine gibt (FA-K.12) */
+  cachedTranslation: (id: number) =>
+    http
+      .get<AiTranslation | ''>(`/ai/articles/${id}/translation`)
+      .then((r) => (r.status === 204 || !r.data ? null : r.data)),
+  /** Lesesignale für „Wichtig für dich“ (FA-K.9) */
+  sendSignals: (signals: { articleId: number; type: ReadingSignalType }[]) =>
+    http.post<{ recorded: number }>('/ai/signals', { signals }).then((r) => r.data),
+  trainRanking: () =>
+    http
+      .post<RankingStatus>('/ai/ranking/train', null, { timeout: AI_TIMEOUT })
+      .then((r) => r.data),
   digest: (since: DigestSince, feedId: number | null, feedFolderId: number | null) =>
     http
       .post<Digest>('/ai/digest', { since, feedId, feedFolderId }, { timeout: AI_TIMEOUT })
       .then((r) => r.data),
 };
 
-export interface SummaryStreamHandlers {
+export interface StreamHandlers<T> {
   onDelta: (text: string) => void;
-  onDone: (summary: AiSummary) => void;
+  onDone: (result: T) => void;
   onFailure: (message: string) => void;
 }
 
-/**
- * Zusammenfassung als Server-Sent Events (FA-K.3). Liefert eine Funktion zum Abbrechen. Der Stream wird
- * nach dem Ende geschlossen, sonst würde der Browser ihn neu verbinden.
- */
+export type SummaryStreamHandlers = StreamHandlers<AiSummary>;
+
+/** Zusammenfassung als Server-Sent Events (FA-K.3). Liefert eine Funktion zum Abbrechen. */
 export function streamSummary(id: number, handlers: SummaryStreamHandlers): () => void {
-  const source = new EventSource(`/api/ai/articles/${id}/summary`);
+  return streamEvents(`/api/ai/articles/${id}/summary`, handlers);
+}
+
+/** Übersetzung als Server-Sent Events (FA-K.12). */
+export function streamTranslation(id: number, handlers: StreamHandlers<AiTranslation>): () => void {
+  return streamEvents(`/api/ai/articles/${id}/translation`, handlers);
+}
+
+/**
+ * Liest Server-Sent Events per GET. Der Stream wird nach dem Ende geschlossen, sonst würde der Browser
+ * ihn neu verbinden.
+ */
+function streamEvents<T>(url: string, handlers: StreamHandlers<T>): () => void {
+  const source = new EventSource(url);
   let finished = false;
   const finish = () => {
     finished = true;
@@ -219,7 +251,7 @@ export function streamSummary(id: number, handlers: SummaryStreamHandlers): () =
   });
   source.addEventListener('done', (event) => {
     finish();
-    handlers.onDone(JSON.parse((event as MessageEvent<string>).data) as AiSummary);
+    handlers.onDone(JSON.parse((event as MessageEvent<string>).data) as T);
   });
   source.addEventListener('failure', (event) => {
     finish();
@@ -234,6 +266,110 @@ export function streamSummary(id: number, handlers: SummaryStreamHandlers): () =
     }
   };
   return finish;
+}
+
+export interface AskStreamHandlers extends StreamHandlers<AiAnswer> {
+  onSources: (sources: AskSource[]) => void;
+}
+
+/** Zerlegt einen SSE-Puffer in vollständige Ereignisse; der unvollständige Rest bleibt im Puffer. */
+export function parseSseEvents(buffer: string): {
+  events: { event: string; data: string }[];
+  rest: string;
+} {
+  const normalized = buffer.replace(/\r\n?/g, '\n');
+  const blocks = normalized.split('\n\n');
+  const rest = blocks.pop() ?? '';
+  const events = blocks
+    .map((block) => {
+      let event = 'message';
+      const data: string[] = [];
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event:')) {
+          event = line.slice(6).trim();
+        } else if (line.startsWith('data:')) {
+          data.push(line.slice(5).replace(/^ /, ''));
+        }
+      }
+      return { event, data: data.join('\n') };
+    })
+    .filter((e) => e.data !== '');
+  return { events, rest };
+}
+
+/**
+ * Frage an die eigenen Artikel (FA-K.10). Server-Sent Events per POST, deshalb fetch statt EventSource.
+ * Liefert eine Funktion zum Abbrechen.
+ */
+export function streamAsk(question: string, handlers: AskStreamHandlers): () => void {
+  const controller = new AbortController();
+  let finished = false;
+  const fail = (message: string) => {
+    if (!finished) {
+      finished = true;
+      handlers.onFailure(message);
+    }
+  };
+  const dispatch = (event: string, data: string) => {
+    if (finished) {
+      return;
+    }
+    if (event === 'sources') {
+      handlers.onSources(JSON.parse(data) as AskSource[]);
+    } else if (event === 'delta') {
+      handlers.onDelta((JSON.parse(data) as { text: string }).text);
+    } else if (event === 'done') {
+      finished = true;
+      handlers.onDone(JSON.parse(data) as AiAnswer);
+    } else if (event === 'failure') {
+      fail((JSON.parse(data) as { message: string }).message);
+    }
+  };
+  void (async () => {
+    try {
+      const response = await fetch('/api/ai/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        body: JSON.stringify({ question }),
+        signal: controller.signal,
+      });
+      if (!response.ok || !response.body) {
+        fail(`Die Frage konnte nicht gestellt werden (HTTP ${response.status}).`);
+        return;
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) {
+          break;
+        }
+        buffer += decoder.decode(value, { stream: true });
+        const parsed = parseSseEvents(buffer);
+        buffer = parsed.rest;
+        parsed.events.forEach((e) => dispatch(e.event, e.data));
+      }
+      parseSseEvents(buffer + '\n\n').events.forEach((e) => dispatch(e.event, e.data));
+      fail('Die Verbindung zum Server ist abgebrochen.');
+    } catch {
+      if (!controller.signal.aborted) {
+        fail('Die Verbindung zum Server ist abgebrochen.');
+      }
+    }
+  })();
+  return () => {
+    finished = true;
+    controller.abort();
+  };
+}
+
+/** Lesesignale beim Verlassen der Seite per sendBeacon melden (FA-K.9). */
+export function beaconSignals(signals: { articleId: number; type: ReadingSignalType }[]): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.sendBeacon !== 'function') {
+    return false;
+  }
+  return navigator.sendBeacon('/api/ai/signals', JSON.stringify({ signals }));
 }
 
 /** Sendet IDs beim Verlassen der Seite per sendBeacon (FA-4.4). */

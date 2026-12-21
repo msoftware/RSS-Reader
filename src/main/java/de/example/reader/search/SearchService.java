@@ -155,6 +155,30 @@ public class SearchService {
         return new SearchResultPage(hits, ranked.size(), page, size, saveFolderIdsOf(hits), SearchQuery.HYBRID);
     }
 
+    /**
+     * Artikel-IDs zu den Wörtern einer Frage, beste zuerst, nur unter {@code restrictTo} (FA-K.10). Jedes Wort
+     * zählt einzeln (ODER), weil eine Frage viele Füllwörter enthält.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> anyWordIds(String text, Collection<Long> restrictTo, int limit) {
+        String input = text.replaceAll("[\"*+|\\-()~\\\\?!.,:;]", " ").strip();
+        if (input.isEmpty() || restrictTo.isEmpty()) {
+            return List.of();
+        }
+        return Search.session(em).search(Article.class)
+                .select(f -> f.id(Long.class))
+                .where(f -> f.bool()
+                        .must(f.simpleQueryString()
+                                .field("title").boost(3.0f)
+                                .field("summary").boost(1.5f)
+                                .fields("content", "author", "feedTitleSnapshot")
+                                .matching(input)
+                                .defaultOperator(BooleanOperator.OR)
+                                .flags(EnumSet.of(SimpleQueryFlag.WHITESPACE)))
+                        .filter(f.id().matchingAny(restrictTo)))
+                .fetchHits(limit);
+    }
+
     private List<Long> textIds(String text, boolean plainWords, SearchQuery query, List<Long> feedIds) {
         return Search.session(em).search(Article.class)
                 .select(f -> f.id(Long.class))
@@ -215,7 +239,7 @@ public class SearchService {
         ArticleRow article = new ArticleRow(a.getId(), a.getFeedId(), a.getFeedTitle(), a.getTitle(), a.getLink(),
                 a.getAuthor(), a.getSummary(), a.getImageUrl(), a.getPublishedAt(), a.isRead(), a.isStarred(), a.isHidden(),
                 a.getReadingTimeMinutes(), a.getVideoDurationSeconds(), a.getOrigin(), a.isFetchFailed(),
-                a.getPublishedAt());
+                a.getPublishedAt(), a.getRankScore());
         return new SearchHit(article, first(row.get(1)), first(row.get(2)));
     }
 

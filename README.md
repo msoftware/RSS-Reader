@@ -8,7 +8,9 @@ oder als Push-Nachricht über [ntfy](https://ntfy.sh/) melden. Seiten ohne Feed 
 CSS-Selektoren abonnieren, und je Abo gibt es Volltext, Umschreib-Regeln und ein eigenes Intervall.
 Beliebige Webseiten lassen sich per Bookmarklet speichern, und eine Statistik-Seite hilft beim Aufräumen
 der Abos. Optional fassen KI-Funktionen über einen OpenAI-kompatiblen Endpunkt Artikel zusammen, bündeln
-dieselbe Meldung aus mehreren Abos, suchen nach Bedeutung und schreiben einen Digest.
+dieselbe Meldung aus mehreren Abos, suchen nach Bedeutung, schreiben einen Digest, sortieren nach
+„Wichtig für dich“, beantworten Fragen aus den gemerkten Artikeln, prüfen Regeln in normaler Sprache und
+übersetzen. Vorlesen läuft im Browser.
 
 Backend: Spring Boot 4.2, Hibernate ORM 7, H2 (Datei), Flyway, ROME, jsoup, Hibernate Search mit Lucene.
 Frontend: Vue 3, Quasar 2, Pinia, Vue Router, Axios. Beides wird zu einem JAR gebaut.
@@ -132,8 +134,18 @@ wird erst nach einem **Neustart** wirksam. Danach jede Funktion einzeln einschal
   Darauf bauen auf: **Dubletten** („+2 Quellen“ in der Liste), **Suche nach Bedeutung** (Schalter neben
   der Trefferzahl), **ähnliche Artikel** unter einem Artikel und **Vorschläge** im Dialog „Speichern in …“.
 - **Digest** (Knopf über der Liste): die ungelesenen Artikel der Ansicht nach Themen.
+- **Wichtig für dich** (Sortierung über der Liste, braucht Embeddings): lernt aus Stern, Speichern,
+  „Original öffnen“ sowie Aufklappen und Überscrollen in der kompakten Ansicht. Ab 50 positiven Signalen
+  nachts trainiert oder über „Jetzt trainieren“; die Signale bleiben auf dem Rechner.
+- **Frage stellen** (Sprechblase in der Kopfzeile): Antworten nur aus Artikeln mit Stern und
+  gespeicherten Artikeln, mit nummerierten Quellen.
+- **KI-Bedingungen** in Regeln: Feld „KI-Bedingung“, z. B. „Gesponserte Beiträge“ ausblenden. Das
+  günstige Modell prüft neue Artikel, höchstens 20 je Anfrage.
+- **Übersetzen** an Artikeln in einer anderen Sprache als der Ausgabesprache, gespeichert wie die
+  Zusammenfassung.
+- **Vorlesen** über die Stimmen des Browsers, auch ohne Endpunkt.
 
-Artikeltexte gehen dabei an den eingetragenen Anbieter. Der API-Schlüssel liegt verschlüsselt in der
+Artikeltexte und gestellte Fragen gehen dabei an den eingetragenen Anbieter. Der API-Schlüssel liegt verschlüsselt in der
 Datenbank (wie die ntfy-Zugangsdaten). Ein Tageslimit (Standard 200 Chat-Aufrufe) begrenzt die Kosten.
 
 ## Backup
@@ -228,7 +240,8 @@ wartet auf den Suchindex und misst das 95. Perzentil von `GET /api/articles`, `G
 │   ├── opml/                    Import und Export
 │   ├── rules/                   Regel-Engine, Regeln verwalten, testen und anwenden
 │   ├── notify/                  ntfy-Versand, Drosselung, Ruhezeit, verschlüsselte Zugangsdaten
-│   ├── ai/                      KI: Client, Einstellungen, Embeddings, Dubletten, Zusammenfassung, Digest
+│   ├── ai/                      KI: Client, Einstellungen, Embeddings, Dubletten, Zusammenfassung, Digest,
+│   │                            Ranking, Fragen, KI-Bedingung, Übersetzung
 │   ├── perf/                    Seed-Skript (Profil perf)
 │   └── web/                     REST-Controller, DTOs, Fehlerbehandlung, Sicherheits-Header
 ├── src/main/java/db/migration/        Flyway-Migrationen in Java (Lesezeit nachrechnen)

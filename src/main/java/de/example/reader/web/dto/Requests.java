@@ -47,4 +47,15 @@ public final class Requests {
     /** Digest für eine Ansicht (FA-K.8); {@code since}: yesterday, 3d oder 7d. */
     public record Digest(Long feedId, Long feedFolderId, String since) {
     }
+
+    /** Frage an die eigenen Artikel (FA-K.10). */
+    public record Ask(String question) {
+    }
+
+    /** Lesesignale, gebündelt wie FA-4.4 (FA-K.9). */
+    public record Signals(List<Signal> signals) {
+    }
+
+    public record Signal(Long articleId, String type) {
+    }
 }

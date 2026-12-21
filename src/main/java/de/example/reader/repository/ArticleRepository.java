@@ -135,4 +135,11 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, Article
             and (a.starred = true or exists (select 1 from SavedArticle s where s.article = a))
             group by a.feed.id""")
     List<Object[]> countKeptByFeed();
+
+    /** Artikel mit Stern, in einem Speicherordner oder als Seite gespeichert: Grundlage für Fragen (FA-K.10). */
+    @Query("""
+            select a.id from Article a
+            where a.starred = true or a.origin = de.example.reader.domain.ArticleOrigin.PAGE
+            or exists (select 1 from SavedArticle s where s.article = a)""")
+    List<Long> findKeptIds();
 }

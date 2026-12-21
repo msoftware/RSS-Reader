@@ -115,7 +115,13 @@ import { api } from '@/api/api';
 import type { Rule } from '@/api/types';
 import RuleEditorDialog from '@/components/RuleEditorDialog.vue';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
-import { ACTION_ICONS, FIELD_LABELS, OPERATOR_LABELS, describeActions } from '@/utils/rules';
+import {
+  ACTION_ICONS,
+  FIELD_LABELS,
+  OPERATOR_LABELS,
+  describeActions,
+  hasAiCondition,
+} from '@/utils/rules';
 
 const $q = useQuasar();
 const subscriptions = useSubscriptionsStore();
@@ -213,7 +219,11 @@ async function applyToExisting(rule: Rule) {
     }
     $q.dialog({
       title: 'Auf vorhandene anwenden',
-      message: `Die Regel „${rule.name}“ trifft auf ${count} vorhandene Artikel zu. Aktionen jetzt ausführen? Benachrichtigungen werden dabei nicht gesendet.`,
+      message:
+        `Die Regel „${rule.name}“ trifft auf ${count} vorhandene Artikel zu. Aktionen jetzt ausführen? Benachrichtigungen werden dabei nicht gesendet.` +
+        (hasAiCondition(rule)
+          ? ' Wegen der KI-Bedingung gilt sie nur für die neuesten 500 Artikel.'
+          : ''),
       cancel: { flat: true, noCaps: true, label: 'Abbrechen' },
       ok: { unelevated: true, noCaps: true, label: `Auf ${count} Artikel anwenden` },
     }).onOk(() => {

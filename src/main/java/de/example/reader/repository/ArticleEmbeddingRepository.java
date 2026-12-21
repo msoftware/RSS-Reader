@@ -1,6 +1,7 @@
 package de.example.reader.repository;
 
 import de.example.reader.domain.ArticleEmbedding;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -28,4 +29,11 @@ public interface ArticleEmbeddingRepository extends JpaRepository<ArticleEmbeddi
     @Query("select e from ArticleEmbedding e where e.articleId in :ids and e.model = :model and e.dimensions = :dimensions")
     List<ArticleEmbedding> findCurrent(@Param("ids") Collection<Long> ids, @Param("model") String model,
                                        @Param("dimensions") int dimensions);
+
+    /** Vektoren des aktuellen Modells seitenweise nach Artikel-ID, z. B. zum Neuberechnen aller Scores. */
+    @Query("""
+            select e from ArticleEmbedding e where e.articleId > :after and e.model = :model
+            and e.dimensions = :dimensions order by e.articleId""")
+    List<ArticleEmbedding> findPageAfter(@Param("after") long after, @Param("model") String model,
+                                         @Param("dimensions") int dimensions, Limit limit);
 }

@@ -1,0 +1,8 @@
+Prüfe für jeden der folgenden Artikel, ob diese Beschreibung auf ihn zutrifft:
+<condition>{{condition}}</condition>
+
+Antworte nur mit einem JSON-Objekt in genau diesem Format, ohne Markdown:
+{"matches": [Nummern der Artikel, auf die die Beschreibung zutrifft]}
+Trifft sie auf keinen Artikel zu, antworte mit {"matches": []}.
+
+{{articles}}

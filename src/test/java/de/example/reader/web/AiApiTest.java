@@ -141,6 +141,71 @@ class AiApiTest extends IntegrationTest {
         assertThat(body).contains("event:failure").contains("ausgeschaltet");
     }
 
+    private String sse(MvcResult started) throws Exception {
+        started.getAsyncResult(10_000);
+        return mvc.perform(asyncDispatch(started)).andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void translationAndQuestionsStreamAndStatusListsTier3() throws Exception {
+        provider();
+        configure("{'translation':true,'ask':true,'readAloud':true}");
+        mvc.perform(get("/api/ai/status"))
+                .andExpect(jsonPath("$.features.translation.enabled").value(true))
+                .andExpect(jsonPath("$.features.translation.reason").doesNotExist())
+                .andExpect(jsonPath("$.features.readAloud.enabled").value(true))
+                .andExpect(jsonPath("$.features.ranking.enabled").value(false))
+                .andExpect(jsonPath("$.features.filterRules.reason").value(containsString("ausgeschaltet")))
+                .andExpect(jsonPath("$.outputLanguage").value("de"))
+                .andExpect(jsonPath("$.ranking.minPositives").value(50));
+
+        Article article = article(feed("https://a.example/feed", "A", null), "Kernel news", "Drivers.", Instant.now());
+        String path = "/api/ai/articles/" + article.getId() + "/translation";
+        mvc.perform(get(path).accept(MediaType.APPLICATION_JSON)).andExpect(status().isNoContent());
+        assertThat(sse(mvc.perform(get(path).accept(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(request().asyncStarted()).andReturn()))
+                .contains("event:delta").contains("event:done");
+        mvc.perform(get(path).accept(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.translation").value("- Kernpunkt"))
+                .andExpect(jsonPath("$.cached").value(true));
+
+        // Ohne gemerkte Artikel antwortet die App selbst, ohne Anbieter
+        String answer = sse(mvc.perform(post("/api/ai/ask").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'question':'Was gibt es Neues?'}")).accept(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(request().asyncStarted()).andReturn());
+        assertThat(answer).contains("event:done").contains("keine Artikel mit Stern");
+        String empty = sse(mvc.perform(post("/api/ai/ask").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'question':' '}")).accept(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(request().asyncStarted()).andReturn());
+        assertThat(empty).contains("event:failure");
+    }
+
+    @Test
+    void signalsAreValidatedAndAcceptedAsBeacon() throws Exception {
+        provider();
+        configure("{'ranking':true}");
+        Article article = article(feed("https://a.example/feed", "A", null), "Neuer Kernel", "Treiber.", Instant.now());
+        mvc.perform(post("/api/ai/signals").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'signals':[{'articleId':" + article.getId() + ",'type':'EXPAND'},"
+                                + "{'articleId':999999,'type':'SKIPPED'}]}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recorded").value(1));
+        mvc.perform(post("/api/ai/signals").contentType(MediaType.TEXT_PLAIN)
+                        .content(json("{'signals':[{'articleId':" + article.getId() + ",'type':'OPEN_ORIGINAL'}]}")))
+                .andExpect(jsonPath("$.recorded").value(1));
+        mvc.perform(post("/api/ai/signals").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'signals':[{'articleId':1,'type':'LIKE'}]}")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/ai/signals").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/ai/status")).andExpect(jsonPath("$.ranking.positives").value(1));
+        mvc.perform(post("/api/ai/ranking/train"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reason").value(containsString("Embedding-Modell")));
+        mvc.perform(get("/api/articles").param("sort", "relevance").param("starred", "true"))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test
     void digestAndSearchValidateParameters() throws Exception {
         provider();

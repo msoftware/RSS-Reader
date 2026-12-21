@@ -90,8 +90,11 @@ function aiResponse(path, body, res) {
   }
   if (path === '/v1/chat/completions') {
     aiStats.chat++;
+    const prompt = body.messages?.[1]?.content ?? '';
     if (body.response_format?.type === 'json_object') {
-      return json(res, { choices: [{ message: { content: digestFor(body) } }] });
+      // KI-Bedingung (FA-E.2.8): getroffen sind Artikel mit „Anzeige“ im Titel
+      const content = prompt.includes('<condition>') ? filterFor(prompt) : digestFor(body);
+      return json(res, { choices: [{ message: { content } }] });
     }
     if (!body.stream) {
       return json(res, {
@@ -100,7 +103,12 @@ function aiResponse(path, body, res) {
       });
     }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-    const parts = ['- Kernpunkt eins aus dem Artikel\n', '- Kernpunkt zwei mit **Fettdruck**'];
+    let parts = ['- Kernpunkt eins aus dem Artikel\n', '- Kernpunkt zwei mit **Fettdruck**'];
+    if (prompt.startsWith('Übersetze')) {
+      parts = ['Neue Kaffeemaschine im Test\n\n', 'Die Maschine kocht schnell und leise.'];
+    } else if (prompt.includes('Frage: ')) {
+      parts = ['Auf Island ist ein Vulkan ausgebrochen [1]. ', 'Der Flughafen ist gesperrt [1].'];
+    }
     let i = 0;
     const timer = setInterval(() => {
       if (i < parts.length) {
@@ -114,6 +122,14 @@ function aiResponse(path, body, res) {
   }
   res.writeHead(404).end('not found');
   return undefined;
+}
+
+/** Antwort auf eine KI-Bedingung: Nummern der Artikel, deren Titel „Anzeige“ enthält. */
+function filterFor(prompt) {
+  const matches = [...prompt.matchAll(/<article nr="(\d+)">\nTitel: ([^\n]*)/g)]
+    .filter((m) => m[2].includes('Anzeige'))
+    .map((m) => Number(m[1]));
+  return JSON.stringify({ matches });
 }
 
 /** Digest aus den Gruppen im Prompt: die erste Gruppe als eigenes Thema, der Rest gesammelt. */
@@ -171,6 +187,19 @@ const routes = {
     ),
   ],
   '/news.xml': () => ['application/rss+xml', rss('Nachrichten', 'news', 5)],
+  '/english.xml': () => [
+    'application/rss+xml',
+    fixedRss('Coffee Weekly', 'english', [
+      [
+        'New coffee machine tested',
+        'We have tested the new coffee machine for two weeks, and it is one of the best that we have used. ' +
+          'The machine is fast and quiet, and the coffee it makes is very good. It is also easy to clean, ' +
+          'which is something that many of our readers have asked about.',
+        hoursAgo(3),
+      ],
+      ['Anzeige: Kaffee im Abo', 'Jetzt bestellen und sparen.', hoursAgo(5)],
+    ]),
+  ],
   '/opml-a.xml': () => ['application/rss+xml', rss('Import A', 'a', 3)],
   '/opml-b.xml': () => ['application/rss+xml', rss('Import B', 'b', 3)],
   '/stadtwerke/': () => [

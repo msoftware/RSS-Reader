@@ -117,6 +117,10 @@ public class Article {
     @Column(name = "cluster_id")
     private Long clusterId;
 
+    /** Score für „Wichtig für dich“ (FA-K.9); wird nur per SQL vom Ranking geschrieben. */
+    @Column(name = "rank_score", insertable = false, updatable = false)
+    private Double rankScore;
+
     /** Unveränderter Inhalt aus dem Feed, falls Einstellungen des Abos ihn verändert haben (FA-E.6.4). */
     @Lob
     @Basic(fetch = FetchType.LAZY)
@@ -318,6 +322,10 @@ public class Article {
 
     public void setClusterId(Long clusterId) {
         this.clusterId = clusterId;
+    }
+
+    public Double getRankScore() {
+        return rankScore;
     }
 
     public Long getHiddenByRuleId() {

@@ -64,20 +64,34 @@
       </template>
       <q-select
         v-else-if="view && !isCollection"
-        :model-value="settings.settings.sortOrder"
+        :model-value="effectiveSort"
         dense
         borderless
         emit-value
         map-options
         options-dense
-        :options="[
-          { label: 'Neueste zuerst', value: 'newest' },
-          { label: 'Älteste zuerst', value: 'oldest' },
-        ]"
+        :options="sortOptions"
         aria-label="Sortierung"
         style="min-width: 150px"
+        menu-anchor="bottom right"
+        menu-self="top right"
+        data-test="sort-select"
         @update:model-value="setSort"
-      />
+      >
+        <template #option="scope">
+          <q-item v-bind="scope.itemProps">
+            <q-item-section>
+              <q-item-label>{{ scope.opt.label }}</q-item-label>
+              <q-item-label
+                v-if="scope.opt.caption"
+                caption
+                style="white-space: normal; max-width: 240px"
+                >{{ scope.opt.caption }}</q-item-label
+              >
+            </q-item-section>
+          </q-item>
+        </template>
+      </q-select>
       <div v-if="digestFeature.shown && digestScope">
         <q-btn
           flat
@@ -238,6 +252,33 @@ const isCollection = computed(() => {
   return kind === 'starred' || kind === 'saved' || kind === 'pages';
 });
 
+const rankingFeature = computed(() => ai.feature('ranking'));
+
+/** „Wichtig für dich“ (FA-K.9) gilt nur, solange ein Modell da ist; sonst „Neueste zuerst“. */
+const effectiveSort = computed<SortOrder>(() => {
+  const sort = settings.settings.sortOrder;
+  if (sort !== 'relevance') {
+    return sort;
+  }
+  return !isCollection.value && rankingFeature.value.available ? 'relevance' : 'newest';
+});
+
+const sortOptions = computed(() => {
+  const options: { label: string; value: SortOrder; disable?: boolean; caption?: string }[] = [
+    { label: 'Neueste zuerst', value: 'newest' },
+    { label: 'Älteste zuerst', value: 'oldest' },
+  ];
+  if (rankingFeature.value.shown) {
+    options.push({
+      label: 'Wichtig für dich',
+      value: 'relevance',
+      disable: !rankingFeature.value.available,
+      ...(rankingFeature.value.reason ? { caption: rankingFeature.value.reason } : {}),
+    });
+  }
+  return options;
+});
+
 const searchScope = computed(() => {
   const v = view.value;
   if (v?.kind !== 'search') return '';
@@ -293,13 +334,7 @@ function pageStyle(offset: number, height: number) {
 
 // Liste neu laden, wenn sich Ansicht, Filter oder Sortierung ändern (FA-3.4)
 watch(
-  [
-    view,
-    () => settings.settings.unreadOnly,
-    () => settings.settings.sortOrder,
-    () => settings.loaded,
-    showHidden,
-  ],
+  [view, () => settings.settings.unreadOnly, effectiveSort, () => settings.loaded, showHidden],
   ([newView, unreadOnly, sort, loaded, includeHidden], old) => {
     if (!newView || !loaded) {
       return;

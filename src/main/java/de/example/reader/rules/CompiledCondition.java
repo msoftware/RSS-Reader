@@ -75,6 +75,12 @@ public final class CompiledCondition {
                 }
                 yield new CompiledCondition(field, operator, null, null, Duration.ofDays(days));
             }
+            case MATCHES -> {
+                if (value.strip().length() < 3) {
+                    throw new IllegalArgumentException("Eine KI-Bedingung braucht eine Beschreibung, z. B. „Gesponserte Beiträge“.");
+                }
+                yield new CompiledCondition(field, operator, value.strip(), null, null);
+            }
             case LONGER_THAN_MINUTES -> {
                 int min = parseInt(value);
                 if (min < 1 || min > MAX_MINUTES) {
@@ -87,6 +93,10 @@ public final class CompiledCondition {
     }
 
     public boolean test(RuleSubject subject, Instant now) {
+        if (field == ConditionField.AI) {
+            // Die Antwort des Modells steht vorher im Subject; ohne Antwort trifft die Bedingung nicht zu
+            return Boolean.TRUE.equals(subject.aiVerdict(needle));
+        }
         if (field == ConditionField.PUBLISHED) {
             return subject.publishedAt() != null && subject.publishedAt().isBefore(now.minus(age));
         }
@@ -114,8 +124,18 @@ public final class CompiledCondition {
             case STARTS_WITH -> normalize(text).startsWith(needle);
             case EQUALS -> normalize(text).equals(needle);
             case REGEX -> pattern.matcher(text).find();
-            case OLDER_THAN_DAYS, LONGER_THAN_MINUTES -> false;
+            case OLDER_THAN_DAYS, LONGER_THAN_MINUTES, MATCHES -> false;
         };
+    }
+
+    /** KI-Bedingung (FA-E.2.8): wird erst nach allen anderen Bedingungen geprüft. */
+    public boolean isAi() {
+        return field == ConditionField.AI;
+    }
+
+    /** Beschreibung einer KI-Bedingung, sonst {@code null}. */
+    public String aiText() {
+        return isAi() ? needle : null;
     }
 
     private static int parseInt(String value) {

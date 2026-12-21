@@ -183,8 +183,9 @@
           />
         </div>
         <div class="text-caption text-grey-8">
-          Dubletten, Suche nach Bedeutung, ähnliche Artikel und Ordnervorschläge brauchen
-          Embeddings.
+          Dubletten, Suche nach Bedeutung, ähnliche Artikel, Ordnervorschläge und „Wichtig für dich“
+          brauchen Embeddings. Lesesignale für „Wichtig für dich“ bleiben auf diesem Rechner.
+          Vorlesen nutzt die Stimmen des Browsers und funktioniert auch ohne Anbieter.
         </div>
 
         <q-expansion-item dense dense-toggle label="Weitere Einstellungen" class="q-mt-sm">
@@ -305,6 +306,32 @@
           <div v-if="ai.status.embeddings.error" class="text-negative">
             {{ ai.status.embeddings.error }}
           </div>
+          <div
+            v-if="current.features.ranking"
+            class="row items-center q-gutter-x-sm q-mt-xs"
+            data-test="ai-ranking-status"
+          >
+            <span>
+              Wichtig für dich: {{ ai.status.ranking.positives }} positive (ab
+              {{ ai.status.ranking.minPositives }}) und {{ ai.status.ranking.negatives }} negative
+              Signale.
+              <template v-if="ai.status.ranking.trainedAt">
+                Zuletzt trainiert {{ relativeDate(ai.status.ranking.trainedAt) }}.
+              </template>
+              <template v-else>Noch nicht trainiert.</template>
+            </span>
+            <q-btn
+              flat
+              dense
+              no-caps
+              color="primary"
+              icon="model_training"
+              label="Jetzt trainieren"
+              :loading="training"
+              data-test="ai-ranking-train"
+              @click="train"
+            />
+          </div>
         </div>
       </q-form>
     </q-card-section>
@@ -317,6 +344,7 @@ import { useQuasar } from 'quasar';
 import { api } from '@/api/api';
 import type { AiFeatureKey, AiSettings, AiSettingsUpdate, AiTestResult } from '@/api/types';
 import { useAiStore } from '@/stores/ai';
+import { relativeDate } from '@/utils/date';
 
 const FEATURES: { key: AiFeatureKey; label: string; vector: boolean }[] = [
   { key: 'summary', label: 'Zusammenfassung auf Knopfdruck (Taste z)', vector: false },
@@ -330,6 +358,11 @@ const FEATURES: { key: AiFeatureKey; label: string; vector: boolean }[] = [
   { key: 'semanticSearch', label: 'Suche nach Bedeutung', vector: true },
   { key: 'similar', label: 'Ähnliche Artikel unter einem Artikel', vector: true },
   { key: 'folderSuggestions', label: 'Vorschläge für Speicherordner', vector: true },
+  { key: 'ranking', label: 'Sortierung „Wichtig für dich“ (lernt aus deinem Lesen)', vector: true },
+  { key: 'ask', label: 'Fragen an Artikel mit Stern und gespeicherte Artikel', vector: false },
+  { key: 'filterRules', label: 'KI-Bedingungen in Regeln', vector: false },
+  { key: 'translation', label: 'Übersetzen fremdsprachiger Artikel', vector: false },
+  { key: 'readAloud', label: 'Vorlesen (im Browser)', vector: false },
 ];
 
 const $q = useQuasar();
@@ -358,8 +391,32 @@ const form = ref<AiSettingsUpdate>({
     similar: false,
     folderSuggestions: false,
     digest: false,
+    ranking: false,
+    ask: false,
+    filterRules: false,
+    translation: false,
+    readAloud: false,
   },
 });
+const training = ref(false);
+
+/** „Jetzt trainieren“ (FA-K.9), sonst trainiert das Modell nachts */
+async function train() {
+  training.value = true;
+  try {
+    const result = await api.trainRanking();
+    $q.notify(
+      result.reason
+        ? { type: 'warning', message: result.reason }
+        : { type: 'positive', message: 'Das Modell für „Wichtig für dich“ ist trainiert.' },
+    );
+  } catch (error) {
+    $q.notify({ type: 'negative', message: (error as Error).message });
+  } finally {
+    training.value = false;
+    void ai.load();
+  }
+}
 const chatKey = ref('');
 const embeddingKey = ref('');
 const removeChatKey = ref(false);
@@ -445,8 +502,9 @@ function toggleEnabled(value: boolean) {
   $q.dialog({
     title: 'KI-Funktionen einschalten?',
     message:
-      `Für Zusammenfassungen, Digest und Embeddings sendet der Reader Artikeltexte an ${target}. ` +
-      'Die Anfragen gehen nur an die eingetragenen Adressen. Lesestatus und andere Daten verlassen den Rechner nicht.',
+      `Für Zusammenfassungen, Digest, Übersetzungen, KI-Bedingungen und Embeddings sendet der Reader Artikeltexte an ${target}, ` +
+      'für „Frage stellen“ auch deine Fragen. Die Anfragen gehen nur an die eingetragenen Adressen. ' +
+      'Lesestatus, Lesesignale und andere Daten verlassen den Rechner nicht.',
     cancel: { label: 'Abbrechen', flat: true, noCaps: true },
     ok: { label: 'Einschalten', color: 'primary', unelevated: true, noCaps: true },
     persistent: true,
@@ -466,6 +524,7 @@ function update(): AiSettingsUpdate {
     result.features.semanticSearch = false;
     result.features.similar = false;
     result.features.folderSuggestions = false;
+    result.features.ranking = false;
   }
   if (removeChatKey.value) {
     result.chatApiKey = '';

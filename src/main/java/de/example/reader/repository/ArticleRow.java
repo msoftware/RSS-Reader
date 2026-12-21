@@ -22,5 +22,7 @@ public record ArticleRow(
         Integer videoDurationSeconds,
         ArticleOrigin origin,
         boolean fetchFailed,
-        Instant sortKey) {
+        Instant sortKey,
+        /* Score für „Wichtig für dich“ (FA-K.9), sonst null */
+        Double rankScore) {
 }

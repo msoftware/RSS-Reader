@@ -14,6 +14,8 @@ import java.time.Instant;
  * @param oldestFirst  aufsteigend statt absteigend sortieren
  * @param includeHidden auch von Regeln ausgeblendete Artikel (FA-E.2.3)
  * @param collapseClusters Dubletten ausblenden, deren Leitartikel in derselben Ansicht steht (FA-K.4)
+ * @param relevance    nach „Wichtig für dich“ sortieren (FA-K.9); Artikel ohne Score zuletzt
+ * @param cursorScore  Score des letzten Eintrags der vorigen Seite bei {@code relevance}
  * @param cursorKey    Sortierwert des letzten Eintrags der vorigen Seite
  * @param cursorId     ID des letzten Eintrags der vorigen Seite
  * @param limit        Anzahl Einträge
@@ -28,6 +30,8 @@ public record ArticleFilter(
         boolean oldestFirst,
         boolean includeHidden,
         boolean collapseClusters,
+        boolean relevance,
+        Double cursorScore,
         Instant cursorKey,
         Long cursorId,
         int limit) {

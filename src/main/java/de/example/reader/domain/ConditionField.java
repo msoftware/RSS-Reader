@@ -6,6 +6,7 @@ import java.util.Set;
 import static de.example.reader.domain.ConditionOperator.CONTAINS;
 import static de.example.reader.domain.ConditionOperator.EQUALS;
 import static de.example.reader.domain.ConditionOperator.LONGER_THAN_MINUTES;
+import static de.example.reader.domain.ConditionOperator.MATCHES;
 import static de.example.reader.domain.ConditionOperator.NOT_CONTAINS;
 import static de.example.reader.domain.ConditionOperator.OLDER_THAN_DAYS;
 import static de.example.reader.domain.ConditionOperator.REGEX;
@@ -21,7 +22,9 @@ public enum ConditionField {
     CATEGORY(EnumSet.of(EQUALS, CONTAINS)),
     PUBLISHED(EnumSet.of(OLDER_THAN_DAYS)),
     /** Geschätzte Lesezeit (FA-E.7.4). */
-    READING_TIME(EnumSet.of(LONGER_THAN_MINUTES));
+    READING_TIME(EnumSet.of(LONGER_THAN_MINUTES)),
+    /** KI-Bedingung in normaler Sprache (FA-K.11, FA-E.2.8); wird nach allen anderen Bedingungen geprüft. */
+    AI(EnumSet.of(MATCHES));
 
     private final Set<ConditionOperator> operators;
 

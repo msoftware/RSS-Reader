@@ -3,7 +3,9 @@ package de.example.reader.service;
 import de.example.reader.ai.AiSettings;
 import de.example.reader.ai.AiSettingsService;
 import de.example.reader.ai.ClusterService;
+import de.example.reader.ai.SignalService;
 import de.example.reader.domain.Article;
+import de.example.reader.domain.ReadingSignalType;
 import de.example.reader.domain.SaveFolder;
 import de.example.reader.domain.SavedArticle;
 import de.example.reader.domain.SavedArticleId;
@@ -41,17 +43,19 @@ public class ArticleService {
     private final IndexSyncService indexSync;
     private final ClusterService clusters;
     private final AiSettingsService aiSettings;
+    private final SignalService signals;
     private final Clock clock;
 
     public ArticleService(ArticleRepository articles, SavedArticleRepository savedArticles,
                           SaveFolderRepository saveFolders, IndexSyncService indexSync, ClusterService clusters,
-                          AiSettingsService aiSettings, Clock clock) {
+                          AiSettingsService aiSettings, SignalService signals, Clock clock) {
         this.articles = articles;
         this.savedArticles = savedArticles;
         this.saveFolders = saveFolders;
         this.indexSync = indexSync;
         this.clusters = clusters;
         this.aiSettings = aiSettings;
+        this.signals = signals;
         this.clock = clock;
     }
 
@@ -62,9 +66,10 @@ public class ArticleService {
             throw ApiException.badRequest("size muss zwischen 1 und " + MAX_PAGE_SIZE + " liegen.");
         }
         String sort = query.sort() == null ? "newest" : query.sort();
-        if (!sort.equals("newest") && !sort.equals("oldest")) {
-            throw ApiException.badRequest("sort muss newest oder oldest sein.");
+        if (!sort.equals("newest") && !sort.equals("oldest") && !sort.equals("relevance")) {
+            throw ApiException.badRequest("sort muss newest, oldest oder relevance sein.");
         }
+        boolean relevance = sort.equals("relevance");
         boolean pages = false;
         if (query.origin() != null) {
             if (!query.origin().equals("PAGE")) {
@@ -72,17 +77,25 @@ public class ArticleService {
             }
             pages = true;
         }
+        if (relevance && (query.saveFolderId() != null || query.starred() || pages)) {
+            throw ApiException.badRequest("„Wichtig für dich“ gibt es nur für Alle Artikel, Feed-Ordner und Abos.");
+        }
         Cursor cursor = Cursor.decode(query.cursor());
+        if (cursor != null && (cursor.score() != null) != relevance) {
+            throw ApiException.badRequest("Ungültiger Cursor.");
+        }
         ArticleFilter filter = new ArticleFilter(query.feedId(), query.feedFolderId(), query.saveFolderId(),
                 query.starred(), pages, query.unreadOnly(), sort.equals("oldest"), query.includeHidden(),
-                duplicatesActive(),
+                duplicatesActive(), relevance, cursor == null ? null : cursor.score(),
                 cursor == null ? null : cursor.key(), cursor == null ? null : cursor.id(), size + 1);
         List<ArticleRow> rows = new ArrayList<>(articles.findRows(filter));
         String next = null;
         if (rows.size() > size) {
             rows = new ArrayList<>(rows.subList(0, size));
             ArticleRow last = rows.getLast();
-            next = new Cursor(last.sortKey(), last.id()).encode();
+            next = (relevance
+                    ? Cursor.ofScore(last.rankScore() == null ? -1.0 : last.rankScore(), last.id())
+                    : new Cursor(last.sortKey(), last.id())).encode();
         }
         List<Long> ids = rows.stream().map(ArticleRow::id).toList();
         return new ArticlePage(rows, saveFolderIdsOf(ids), duplicatesActive() ? clusters.clustersOf(ids) : Map.of(), next);
@@ -150,6 +163,9 @@ public class ArticleService {
     public Article star(Long id, boolean starred) {
         Article article = find(id);
         article.star(starred, clock.instant());
+        if (starred) {
+            signals.record(id, ReadingSignalType.STAR); // FA-K.9
+        }
         return article;
     }
 
@@ -171,10 +187,15 @@ public class ArticleService {
                 current.add(saved.getId().getSaveFolderId());
             }
         }
+        boolean added = false;
         for (SaveFolder folder : folders) {
             if (!current.contains(folder.getId())) {
                 savedArticles.save(new SavedArticle(folder, article, now));
+                added = true;
             }
+        }
+        if (added) {
+            signals.record(articleId, ReadingSignalType.SAVE); // FA-K.9
         }
         savedArticles.flush();
         return saveFolderIdsOf(List.of(articleId)).getOrDefault(articleId, List.of());

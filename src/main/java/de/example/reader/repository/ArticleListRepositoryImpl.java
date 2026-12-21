@@ -19,13 +19,14 @@ class ArticleListRepositoryImpl implements ArticleListRepository {
         String sortExpr = filter.saveFolderId() != null ? "s.savedAt"
                 : filter.starred() ? "a.starredAt"
                 : filter.pages() ? "a.fetchedAt" : "a.publishedAt";
+        String rankExpr = "coalesce(a.rankScore, -1.0)";
         StringBuilder jpql = new StringBuilder("""
                 select new de.example.reader.repository.ArticleRow(a.id, f.id,
                 coalesce(f.customTitle, f.title, a.feedTitleSnapshot, f.feedUrl),
                 a.title, a.link, a.author, a.summary, a.imageUrl, a.publishedAt, a.read, a.starred, a.hidden,
                 a.readingTimeMinutes, a.videoDurationSeconds, a.origin, a.fetchFailed, """)
                 .append(sortExpr)
-                .append(") from Article a left join a.feed f");
+                .append(", a.rankScore) from Article a left join a.feed f");
         Map<String, Object> params = new HashMap<>();
         if (filter.saveFolderId() != null) {
             jpql.append(" join SavedArticle s on s.article = a and s.saveFolder.id = :saveFolderId");
@@ -76,14 +77,25 @@ class ArticleListRepositoryImpl implements ArticleListRepository {
             }
         }
         String cmp = filter.oldestFirst() ? ">" : "<";
-        if (filter.cursorKey() != null && filter.cursorId() != null) {
+        if (filter.relevance()) {
+            // FA-K.9: höchster Score zuerst, ohne Score (noch kein Embedding) zuletzt
+            if (filter.cursorScore() != null && filter.cursorId() != null) {
+                jpql.append(" and (").append(rankExpr).append(" < :cursorScore or (").append(rankExpr)
+                        .append(" = :cursorScore and a.id < :cursorId))");
+                params.put("cursorScore", filter.cursorScore());
+                params.put("cursorId", filter.cursorId());
+            }
+            jpql.append(" order by ").append(rankExpr).append(" desc, a.id desc");
+        } else if (filter.cursorKey() != null && filter.cursorId() != null) {
             jpql.append(" and (").append(sortExpr).append(' ').append(cmp).append(" :cursorKey or (")
                     .append(sortExpr).append(" = :cursorKey and a.id ").append(cmp).append(" :cursorId))");
             params.put("cursorKey", filter.cursorKey());
             params.put("cursorId", filter.cursorId());
         }
-        String dir = filter.oldestFirst() ? "asc" : "desc";
-        jpql.append(" order by ").append(sortExpr).append(' ').append(dir).append(", a.id ").append(dir);
+        if (!filter.relevance()) {
+            String dir = filter.oldestFirst() ? "asc" : "desc";
+            jpql.append(" order by ").append(sortExpr).append(' ').append(dir).append(", a.id ").append(dir);
+        }
 
         TypedQuery<ArticleRow> query = em.createQuery(jpql.toString(), ArticleRow.class);
         params.forEach(query::setParameter);

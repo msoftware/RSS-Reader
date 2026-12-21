@@ -414,3 +414,77 @@ test('KI: Verbindungstest, Dubletten mit „+2 Quellen“ und gespeicherte Zusam
   ).chat;
   expect(after).toBe(chatCalls);
 });
+
+test('KI Stufe 3: KI-Bedingung, Übersetzen, Vorlesen und Frage stellen', async ({ page }) => {
+  test.setTimeout(90_000);
+  const settings = await page.request.put('/api/ai/settings', {
+    data: {
+      enabled: true,
+      chatBaseUrl: `${FIXTURES}/v1`,
+      chatModel: 'test/chat',
+      embeddingModel: 'test/embed',
+      features: {
+        summary: true,
+        embeddings: true,
+        duplicates: true,
+        translation: true,
+        ask: true,
+        filterRules: true,
+        readAloud: true,
+      },
+    },
+  });
+  expect(settings.ok()).toBe(true);
+  expect(
+    (await page.request.post('/api/feeds', { data: { url: `${FIXTURES}/english.xml` } })).ok(),
+  ).toBe(true);
+
+  // KI-Bedingung: testen und auf vorhandene Artikel anwenden (FA-E.2.8)
+  const rule = {
+    name: 'Werbung',
+    conditions: [{ field: 'AI', operator: 'MATCHES', value: 'Werbung' }],
+    actions: [{ type: 'HIDE' }],
+  };
+  const tested = (await (await page.request.post('/api/rules/test', { data: rule })).json()) as {
+    matches: { title: string }[];
+    ai: { checked: number; unchecked: number };
+  };
+  expect(tested.matches.map((m) => m.title)).toEqual(['Anzeige: Kaffee im Abo']);
+  expect(tested.ai.unchecked).toBe(0);
+  const created = (await (await page.request.post('/api/rules', { data: rule })).json()) as {
+    id: number;
+  };
+  const applied = await page.request.post(`/api/rules/${created.id}/apply?dryRun=false`);
+  expect(((await applied.json()) as { updated: number }).updated).toBe(1);
+
+  await page.goto('/');
+  await expect(page.locator('.article-item').filter({ hasText: 'Anzeige: Kaffee' })).toHaveCount(0);
+
+  // Übersetzen und zurück zum Original (FA-K.12), Vorlesen im Browser (FA-K.13)
+  const coffee = page.locator('.article-item').filter({ hasText: 'New coffee machine tested' });
+  await coffee.getByRole('button', { name: 'Weiterlesen' }).click();
+  await expect(coffee.getByTestId('read-aloud')).toBeVisible();
+  await coffee.getByTestId('ai-translate').click();
+  const translation = coffee.getByTestId('ai-translation');
+  await expect(translation).toContainText('Neue Kaffeemaschine im Test');
+  await expect(translation).toContainText('Die Maschine kocht schnell und leise.');
+  await expect(coffee.locator('.article-content')).toHaveCount(0);
+  await coffee.getByTestId('ai-show-original').click();
+  await expect(coffee.locator('.article-content')).toContainText('fast and quiet');
+
+  // Frage an die eigenen Artikel mit nummerierter Quelle (FA-K.10)
+  const list = (await (await page.request.get('/api/articles?size=100')).json()) as {
+    items: { id: number; title: string }[];
+  };
+  const volcano = list.items.find((a) => a.title === 'Vulkanausbruch auf Island');
+  expect(volcano).toBeDefined();
+  await page.request.put(`/api/articles/${volcano?.id}/star`);
+  await page.getByTestId('ask-open').click();
+  const dialog = page.getByTestId('ask-dialog');
+  await dialog.getByTestId('ask-input').fill('Was ist mit dem Vulkan auf Island?');
+  await dialog.getByTestId('ask-submit').click();
+  await expect(dialog.getByTestId('ask-answer')).toContainText('Vulkan ausgebrochen');
+  await expect(dialog.getByTestId('ask-sources')).toContainText('Vulkanausbruch auf Island');
+  await dialog.locator('a.citation').first().click();
+  await expect(page).toHaveURL(new RegExp(`/article/${volcano?.id}$`));
+});

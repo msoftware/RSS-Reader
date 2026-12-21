@@ -163,6 +163,8 @@ export interface ArticleListItem {
 export interface Article extends ArticleListItem {
   content: string | null;
   starredAt: string | null;
+  /** Erkannte Sprache als ISO-Code, null = unklar (FA-K.12) */
+  language: string | null;
 }
 
 export interface ArticlePage {
@@ -200,7 +202,8 @@ export interface ClusterSource {
 }
 
 export type ViewMode = 'expanded' | 'compact';
-export type SortOrder = 'newest' | 'oldest';
+/** relevance = „Wichtig für dich“ (FA-K.9) */
+export type SortOrder = 'newest' | 'oldest' | 'relevance';
 
 export interface Settings {
   viewMode: ViewMode;
@@ -246,7 +249,16 @@ export interface RefreshResult {
 export type RuleScope = 'ALL' | 'FOLDER' | 'FEED';
 export type MatchMode = 'ALL' | 'ANY';
 export type ConditionField =
-  'TITLE' | 'CONTENT' | 'SUMMARY' | 'AUTHOR' | 'LINK' | 'CATEGORY' | 'PUBLISHED' | 'READING_TIME';
+  | 'TITLE'
+  | 'CONTENT'
+  | 'SUMMARY'
+  | 'AUTHOR'
+  | 'LINK'
+  | 'CATEGORY'
+  | 'PUBLISHED'
+  | 'READING_TIME'
+  /** KI-Bedingung (FA-E.2.8) */
+  | 'AI';
 export type ConditionOperator =
   | 'CONTAINS'
   | 'NOT_CONTAINS'
@@ -254,7 +266,8 @@ export type ConditionOperator =
   | 'REGEX'
   | 'EQUALS'
   | 'OLDER_THAN_DAYS'
-  | 'LONGER_THAN_MINUTES';
+  | 'LONGER_THAN_MINUTES'
+  | 'MATCHES';
 export type ActionType = 'MARK_READ' | 'STAR' | 'SAVE' | 'HIDE' | 'NOTIFY';
 
 export interface RuleCondition {
@@ -294,6 +307,8 @@ export interface RuleTestResult {
     link: string | null;
     publishedAt: string;
   }[];
+  /** Prüfung der KI-Bedingungen (FA-E.2.8); null ohne KI-Bedingung */
+  ai: { checked: number; unchecked: number; problem: string | null } | null;
 }
 
 // --- Benachrichtigungen (Abschnitt 10.3) ------------------------------------------------------
@@ -387,7 +402,12 @@ export type AiFeatureKey =
   | 'semanticSearch'
   | 'similar'
   | 'folderSuggestions'
-  | 'digest';
+  | 'digest'
+  | 'ranking'
+  | 'ask'
+  | 'filterRules'
+  | 'translation'
+  | 'readAloud';
 
 export type AiFeatures = Record<AiFeatureKey, boolean>;
 
@@ -455,6 +475,10 @@ export interface AiStatus {
     tokensIn: number;
     tokensOut: number;
   };
+  /** Ausgabesprache als ISO-Code, null = unbekannt (FA-K.12) */
+  outputLanguage: string | null;
+  /** Lesesignale und Modell für „Wichtig für dich“ (FA-K.9) */
+  ranking: { positives: number; negatives: number; minPositives: number; trainedAt: string | null };
 }
 
 export interface AiTestPart {
@@ -517,4 +541,44 @@ export interface Digest {
   inputCount: number;
   cached: boolean;
   createdAt: string;
+}
+
+export interface AiTranslation {
+  /** Erste Zeile: übersetzter Titel, dann Leerzeile und Text */
+  translation: string;
+  model: string;
+  createdAt: string;
+  cached: boolean;
+  /** Nur der Anfang eines sehr langen Artikels wurde übersetzt */
+  truncated: boolean;
+}
+
+/** Quelle einer Antwort (FA-K.10); number ist die Nummer im Text, z. B. [1] */
+export interface AskSource {
+  number: number;
+  id: number;
+  feedId: number | null;
+  feedTitle: string | null;
+  title: string | null;
+  link: string | null;
+  publishedAt: string;
+}
+
+export interface AiAnswer {
+  answer: string;
+  sources: AskSource[];
+  model: string | null;
+  createdAt: string;
+  cached: boolean;
+}
+
+export type ReadingSignalType = 'EXPAND' | 'OPEN_ORIGINAL' | 'SKIPPED';
+
+export interface RankingStatus {
+  positives: number;
+  negatives: number;
+  minPositives: number;
+  trainedAt: string | null;
+  /** Warum (noch) kein Modell trainiert wurde */
+  reason: string | null;
 }

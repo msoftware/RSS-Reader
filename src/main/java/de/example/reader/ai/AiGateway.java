@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
@@ -50,7 +51,10 @@ public class AiGateway {
         this.settings = settings;
         this.client = client;
         this.usage = usage;
-        this.tx = tx;
+        // Verbrauch und Anmeldefehler werden auch gespeichert, wenn der Aufrufer nur lesend arbeitet
+        // (z. B. „Testen“ einer Regel mit KI-Bedingung)
+        this.tx = new TransactionTemplate(tx.getTransactionManager());
+        this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.clock = clock;
     }
 
@@ -220,7 +224,7 @@ public class AiGateway {
             switch (e.getReason()) {
                 case AUTH -> {
                     log.warn("KI-Anbieter lehnt den Schlüssel ab, KI-Funktionen sind aus: {}", e.getMessage());
-                    settings.markAuthError(e.getMessage());
+                    tx.executeWithoutResult(status -> settings.markAuthError(e.getMessage()));
                 }
                 case NETWORK, TIMEOUT -> lastFailure = new Failure(e.getMessage(), clock.instant());
                 default -> {

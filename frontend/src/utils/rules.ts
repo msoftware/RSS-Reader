@@ -18,6 +18,7 @@ export const FIELD_OPERATORS: Record<ConditionField, ConditionOperator[]> = {
   CATEGORY: ['EQUALS', 'CONTAINS'],
   PUBLISHED: ['OLDER_THAN_DAYS'],
   READING_TIME: ['LONGER_THAN_MINUTES'],
+  AI: ['MATCHES'],
 };
 
 export const FIELD_LABELS: Record<ConditionField, string> = {
@@ -29,6 +30,7 @@ export const FIELD_LABELS: Record<ConditionField, string> = {
   CATEGORY: 'Kategorie',
   PUBLISHED: 'Veröffentlicht',
   READING_TIME: 'Lesezeit',
+  AI: 'KI-Bedingung',
 };
 
 export const OPERATOR_LABELS: Record<ConditionOperator, string> = {
@@ -39,6 +41,7 @@ export const OPERATOR_LABELS: Record<ConditionOperator, string> = {
   EQUALS: 'ist gleich',
   OLDER_THAN_DAYS: 'älter als (Tage)',
   LONGER_THAN_MINUTES: 'länger als (Minuten)',
+  MATCHES: 'trifft zu',
 };
 
 export const ACTION_LABELS: Record<ActionType, string> = {
@@ -68,6 +71,11 @@ export function normalizeOperator(
 ): ConditionOperator {
   const allowed = operatorsFor(field);
   return allowed.includes(operator) ? operator : (allowed[0] as ConditionOperator);
+}
+
+/** Regel mit KI-Bedingung (FA-E.2.8): kostet Anfragen beim Anbieter. */
+export function hasAiCondition(rule: Pick<RuleDraft, 'conditions'>): boolean {
+  return rule.conditions.some((c) => c.field === 'AI');
 }
 
 export function emptyDraft(): RuleDraft {

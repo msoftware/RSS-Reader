@@ -11,6 +11,7 @@ import de.example.reader.repository.SavedArticleRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -38,6 +39,7 @@ public class RuleRunner {
     }
 
     /** Die eingeschalteten Regeln in ihrer Reihenfolge. */
+    @Transactional(readOnly = true)
     public List<CompiledRule> activeRules() {
         List<CompiledRule> result = new ArrayList<>();
         for (Rule rule : rules.findEnabledOrdered()) {
@@ -55,6 +57,15 @@ public class RuleRunner {
      * Liefert die Ergebnisse der Artikel, auf die mindestens eine Regel zutraf.
      */
     public Map<Article, RuleOutcome> beforeSave(List<Article> articles, Instant now) {
+        return beforeSave(articles, now, Map.of());
+    }
+
+    /**
+     * Wie oben, mit den vorab eingeholten Antworten auf KI-Bedingungen je GUID (FA-E.2.8). Artikel ohne Antwort
+     * gelten für KI-Bedingungen als nicht getroffen.
+     */
+    public Map<Article, RuleOutcome> beforeSave(List<Article> articles, Instant now,
+                                                Map<String, Map<String, Boolean>> aiVerdicts) {
         Map<Article, RuleOutcome> outcomes = new LinkedHashMap<>();
         if (articles.isEmpty()) {
             return outcomes;
@@ -64,7 +75,8 @@ public class RuleRunner {
             return outcomes;
         }
         for (Article article : articles) {
-            RuleOutcome outcome = RuleEngine.evaluate(active, RuleSubject.of(article), now);
+            RuleSubject subject = RuleSubject.of(article).withAiVerdicts(aiVerdicts.get(article.getGuid()));
+            RuleOutcome outcome = RuleEngine.evaluate(active, subject, now);
             if (outcome.isEmpty()) {
                 continue;
             }

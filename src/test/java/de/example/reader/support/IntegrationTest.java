@@ -86,6 +86,7 @@ public abstract class IntegrationTest {
         jdbc.execute("delete from setting");
         jdbc.execute("delete from ai_result");
         jdbc.execute("delete from ai_usage");
+        jdbc.execute("delete from ranking_model");
         var workspace = Search.mapping(emf).scope(Article.class).workspace();
         workspace.purge();
         workspace.refresh();

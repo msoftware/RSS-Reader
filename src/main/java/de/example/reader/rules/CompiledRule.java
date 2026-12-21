@@ -36,6 +36,26 @@ public record CompiledRule(
                 rule.getMatchMode(), rule.isStopProcessing(), conditions, actions);
     }
 
+    public boolean hasAi() {
+        return conditions.stream().anyMatch(CompiledCondition::isAi);
+    }
+
+    /**
+     * KI-Bedingungen, deren Antwort darüber entscheidet, ob die Regel zutrifft (FA-E.2.8): Erst die anderen
+     * Bedingungen; nur wenn sie das Ergebnis offenlassen, muss das Modell gefragt werden.
+     */
+    public List<CompiledCondition> openAiConditions(RuleSubject subject, Instant now) {
+        if (!hasAi() || !inScope(subject)) {
+            return List.of();
+        }
+        List<CompiledCondition> ai = conditions.stream().filter(CompiledCondition::isAi).toList();
+        List<CompiledCondition> others = conditions.stream().filter(c -> !c.isAi()).toList();
+        boolean open = matchMode == MatchMode.ANY
+                ? others.stream().noneMatch(c -> c.test(subject, now))
+                : others.stream().allMatch(c -> c.test(subject, now));
+        return open ? ai : List.of();
+    }
+
     public boolean inScope(RuleSubject subject) {
         return switch (scope) {
             case ALL -> true;
@@ -52,9 +72,12 @@ public record CompiledRule(
         if (conditions.isEmpty()) {
             return true;
         }
+        // KI-Bedingungen zuletzt: Ihre Antwort steht im Subject, die anderen entscheiden oft schon vorher
+        List<CompiledCondition> ordered = conditions.stream()
+                .sorted((a, b) -> Boolean.compare(a.isAi(), b.isAi())).toList();
         if (matchMode == MatchMode.ANY) {
-            return conditions.stream().anyMatch(c -> c.test(subject, now));
+            return ordered.stream().anyMatch(c -> c.test(subject, now));
         }
-        return conditions.stream().allMatch(c -> c.test(subject, now));
+        return ordered.stream().allMatch(c -> c.test(subject, now));
     }
 }

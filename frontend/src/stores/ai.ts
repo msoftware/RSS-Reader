@@ -1,7 +1,8 @@
 import { defineStore, acceptHMRUpdate } from 'pinia';
 import { computed, ref } from 'vue';
-import { api, streamSummary } from '@/api/api';
-import type { AiFeatureKey, AiStatus } from '@/api/types';
+import { api, beaconSignals, streamSummary, streamTranslation } from '@/api/api';
+import type { AiFeatureKey, AiStatus, ReadingSignalType } from '@/api/types';
+import { createMarkReadQueue, type MarkReadQueue } from '@/composables/useMarkReadOnScroll';
 
 /** Zusammenfassung eines Artikels (FA-K.3), während des Streamens wachsend. */
 export interface SummaryState {
@@ -20,7 +21,21 @@ export interface AiFeatureState {
   reason: string | null;
 }
 
+/** Übersetzung eines Artikels (FA-K.12), während des Streamens wachsend. */
+export interface TranslationState {
+  text: string;
+  loading: boolean;
+  error: string | null;
+  cached: boolean;
+  truncated: boolean;
+  /** Übersetzung statt Original anzeigen */
+  shown: boolean;
+}
+
 const HIDDEN: AiFeatureState = { shown: false, available: false, reason: null };
+
+/** Höchstzahl der Signale je Anfrage, wie im Backend */
+const MAX_SIGNALS = 500;
 
 /** Zustand der KI-Erweiterungen (Abschnitt 9). Ohne Endpunkt bleibt alles ausgeblendet. */
 export const useAiStore = defineStore('ai', () => {
@@ -37,7 +52,8 @@ export const useAiStore = defineStore('ai', () => {
 
   function feature(key: AiFeatureKey): AiFeatureState {
     const s = status.value;
-    if (!s || !s.enabled) {
+    // Vorlesen läuft im Browser und braucht weder Anbieter noch Hauptschalter (FA-K.13)
+    if (!s || (!s.enabled && key !== 'readAloud')) {
       return HIDDEN;
     }
     const f = s.features[key];
@@ -97,7 +113,132 @@ export const useAiStore = defineStore('ai', () => {
     });
   }
 
-  return { status, enabled, load, feature, summaries, loadCachedSummary, summarize };
+  const translations = ref<Record<number, TranslationState>>({});
+  const translationChecked = new Set<number>();
+
+  /** Zeigt eine gespeicherte Übersetzung, ohne sie gleich einzublenden. */
+  async function loadCachedTranslation(id: number) {
+    if (!feature('translation').shown || translationChecked.has(id) || translations.value[id]) {
+      return;
+    }
+    translationChecked.add(id);
+    try {
+      const cached = await api.cachedTranslation(id);
+      if (cached && !translations.value[id]) {
+        translations.value[id] = {
+          text: cached.translation,
+          loading: false,
+          error: null,
+          cached: true,
+          truncated: cached.truncated,
+          shown: false,
+        };
+      }
+    } catch {
+      // Ohne gespeicherte Übersetzung bleibt der Knopf
+    }
+  }
+
+  /** Übersetzung zeigen; ist keine da, wird sie gestreamt erzeugt. */
+  function translate(id: number) {
+    const current = translations.value[id];
+    if (current && (current.loading || (current.text && !current.error))) {
+      current.shown = true;
+      return;
+    }
+    if (!feature('translation').available) {
+      return;
+    }
+    translations.value[id] = {
+      text: '',
+      loading: true,
+      error: null,
+      cached: false,
+      truncated: false,
+      shown: true,
+    };
+    const state = translations.value[id];
+    streamTranslation(id, {
+      onDelta: (text) => {
+        state.text += text;
+      },
+      onDone: (result) => {
+        state.text = result.translation;
+        state.cached = result.cached;
+        state.truncated = result.truncated;
+        state.loading = false;
+        void load();
+      },
+      onFailure: (message) => {
+        state.loading = false;
+        state.error = message;
+        void load();
+      },
+    });
+  }
+
+  function showOriginal(id: number) {
+    const state = translations.value[id];
+    if (state) {
+      state.shown = false;
+    }
+  }
+
+  // Lesesignale für „Wichtig für dich“ (FA-K.9): gebündelt wie der Lesestatus, je Art eine Warteschlange
+  const signalQueues = new Map<ReadingSignalType, MarkReadQueue>();
+  const sentSignals = new Set<string>();
+
+  function signalQueue(type: ReadingSignalType): MarkReadQueue {
+    let queue = signalQueues.get(type);
+    if (!queue) {
+      const toSignals = (ids: number[]) => ids.map((articleId) => ({ articleId, type }));
+      queue = createMarkReadQueue({
+        send: async (ids) => {
+          for (let i = 0; i < ids.length; i += MAX_SIGNALS) {
+            await api.sendSignals(toSignals(ids.slice(i, i + MAX_SIGNALS)));
+          }
+        },
+        beacon: (ids) => beaconSignals(toSignals(ids.slice(0, MAX_SIGNALS))),
+        // Signale sind nicht wichtig genug für eine Fehlermeldung
+        onError: () => undefined,
+        intervalMs: 5000,
+      });
+      signalQueues.set(type, queue);
+      if (typeof window !== 'undefined') {
+        const created = queue;
+        window.addEventListener('pagehide', () => created.flushWithBeacon());
+      }
+    }
+    return queue;
+  }
+
+  /** Meldet ein Lesesignal, je Artikel und Art einmal; nur wenn „Wichtig für dich“ eingeschaltet ist. */
+  function signal(id: number, type: ReadingSignalType) {
+    if (!feature('ranking').shown) {
+      return;
+    }
+    const key = `${type}:${id}`;
+    if (sentSignals.has(key)) {
+      return;
+    }
+    sentSignals.add(key);
+    signalQueue(type).add(id);
+  }
+
+  return {
+    status,
+    enabled,
+    load,
+    feature,
+    summaries,
+    loadCachedSummary,
+    summarize,
+    translations,
+    loadCachedTranslation,
+    translate,
+    showOriginal,
+    signal,
+  };
 });
 
 if (import.meta.hot) {
