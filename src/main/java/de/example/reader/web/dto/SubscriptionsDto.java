@@ -6,6 +6,7 @@ import java.util.List;
 public record SubscriptionsDto(
         long totalUnread,
         long starredCount,
+        long pagesUnread,
         List<SaveFolderDto> saveFolders,
         List<FeedFolderDto> folders,
         List<FeedDto> feeds) {

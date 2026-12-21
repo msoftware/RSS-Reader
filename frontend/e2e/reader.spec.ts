@@ -277,3 +277,61 @@ test('Web-Feed mit Vorschau anlegen und Feed-Einstellungen anwenden', async ({ p
   expect(data.items.every((a) => !a.summary?.includes('Anzeige'))).toBe(true);
   expect(data.items.some((a) => a.summary === 'Vier weitere Ladepunkte.')).toBe(true);
 });
+
+test('Seite über das Bookmarklet-Ziel speichern', async ({ page }) => {
+  const target = `${FIXTURES}/magazin/artikel`;
+  await page.goto(`/save?url=${encodeURIComponent(target)}&title=${encodeURIComponent('Ersatz')}`);
+  await expect(page.getByTestId('save-page-url')).toHaveValue(target);
+  await expect(page.getByTestId('save-page-title')).toHaveValue('Ersatz');
+  const folder = page.locator('[data-test^="save-page-folder-"]').first();
+  const folderName = ((await folder.getAttribute('data-test')) ?? '').replace(
+    'save-page-folder-',
+    '',
+  );
+  await folder.click();
+  await page.getByTestId('save-page-submit').click();
+
+  const result = page.getByTestId('save-page-result');
+  await expect(result).toContainText('Gespeichert:');
+  await expect(result).toContainText('Wärmepumpen im Altbau');
+  await expect(page.getByTestId('save-page-feeds')).toContainText('Magazin-Feed');
+  await page.getByRole('button', { name: 'Gespeicherte Seiten' }).click();
+
+  await expect(page).toHaveURL(/\/pages$/);
+  await expect(page.getByTestId('view-title')).toContainText('Gespeicherte Seiten');
+  await expect(page.locator('.article-item')).toHaveCount(1);
+  await expect(page.getByTestId('nav-pages')).toContainText('1');
+  await page.keyboard.press('j');
+  const item = page.locator('.article-item').first();
+  await expect(item.locator('.article-content')).toContainText('Heizlastberechnung');
+  await expect(item.locator('.article-content')).not.toContainText('Impressum');
+  await expect(item.getByTestId('page-refetch')).toBeVisible();
+
+  // Liegt auch im gewählten Speicherordner
+  await page.locator('.nav-tree').getByText(folderName, { exact: true }).click();
+  await expect(
+    page.locator('.article-item').filter({ hasText: 'Wärmepumpen im Altbau' }),
+  ).toHaveCount(1);
+});
+
+test('Statistik zeigt inaktive Abos und bestellt sie ab', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Menü' }).click();
+  await page.getByTestId('menu-stats').click();
+  await expect(page).toHaveURL(/\/stats$/);
+  await expect(page.getByTestId('daily-chart')).toBeVisible();
+  const table = page.getByTestId('stats-table');
+  await expect(table).toContainText('Technik-Blog');
+
+  // Die Test-Feeds sind vom Juni 2026: länger als 90 Tage ohne neuen Artikel
+  await page.getByTestId('filter-inactive').click();
+  const row = table.locator('tbody tr').filter({ hasText: 'Import B' });
+  await expect(row).toContainText('Inaktiv');
+  const before = (await feeds(page)).length;
+  await row.getByRole('checkbox').click();
+  await page.getByTestId('stats-unsubscribe').click();
+  await page.getByRole('button', { name: 'Abbestellen', exact: true }).click();
+  await expect(page.getByText('„Import B“ abbestellt')).toBeVisible();
+  await expect(row).toHaveCount(0);
+  expect((await feeds(page)).length).toBe(before - 1);
+});

@@ -62,7 +62,7 @@ class RuleServiceTest extends IntegrationTest {
     }
 
     private ArticlePage list(boolean includeHidden) {
-        return articleService.list(new ArticleQuery(null, null, null, false, false, includeHidden, "newest", null, 50));
+        return articleService.list(new ArticleQuery(null, null, null, false, null, false, includeHidden, "newest", null, 50));
     }
 
     @Test

@@ -68,6 +68,10 @@ public class Feed {
     @Column(name = "error_count", nullable = false)
     private int errorCount;
 
+    /** Seit wann der Abruf fehlschlägt, {@code null} wenn der letzte Abruf geklappt hat (FA-E.8.1). */
+    @Column(name = "error_since")
+    private Instant errorSince;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "source_type", nullable = false, length = 5)
     private SourceType sourceType = SourceType.FEED;
@@ -241,6 +245,14 @@ public class Feed {
 
     public void setErrorCount(int errorCount) {
         this.errorCount = errorCount;
+    }
+
+    public Instant getErrorSince() {
+        return errorSince;
+    }
+
+    public void setErrorSince(Instant errorSince) {
+        this.errorSince = errorSince;
     }
 
     public Instant getCreatedAt() {

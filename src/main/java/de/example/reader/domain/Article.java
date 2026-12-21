@@ -3,6 +3,8 @@ package de.example.reader.domain;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -134,6 +136,19 @@ public class Article {
     /** Laufzeit eines Videos (FA-E.7.3): {@code null} = kein Video, 0 = Dauer unbekannt. */
     @Column(name = "video_duration_seconds")
     private Integer videoDurationSeconds;
+
+    /** Herkunft: aus einem Abo oder über „Seite speichern“ (FA-E.4.3). */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 4)
+    private ArticleOrigin origin = ArticleOrigin.FEED;
+
+    /** Gespeicherte Seite, die sich nicht laden ließ (FA-E.4.4). */
+    @Column(name = "fetch_failed", nullable = false)
+    private boolean fetchFailed;
+
+    /** Zuerst aufgeklappt oder im Original geöffnet (FA-E.8.1). */
+    @Column(name = "opened_at")
+    private Instant openedAt;
 
     /** Kategorien aus dem Feed, durch Zeilenumbruch getrennt (Bedingung „Kategorie“, FA-E.2.2). */
     @Column(length = 1000)
@@ -370,5 +385,33 @@ public class Article {
 
     public void setVideoDurationSeconds(Integer videoDurationSeconds) {
         this.videoDurationSeconds = videoDurationSeconds;
+    }
+
+    public ArticleOrigin getOrigin() {
+        return origin;
+    }
+
+    public void setOrigin(ArticleOrigin origin) {
+        this.origin = origin;
+    }
+
+    public boolean isPage() {
+        return origin == ArticleOrigin.PAGE;
+    }
+
+    public boolean isFetchFailed() {
+        return fetchFailed;
+    }
+
+    public void setFetchFailed(boolean fetchFailed) {
+        this.fetchFailed = fetchFailed;
+    }
+
+    public Instant getOpenedAt() {
+        return openedAt;
+    }
+
+    public void setOpenedAt(Instant openedAt) {
+        this.openedAt = openedAt;
     }
 }

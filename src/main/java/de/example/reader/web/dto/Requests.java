@@ -37,4 +37,10 @@ public final class Requests {
 
     public record FolderIds(@NotNull(message = "folderIds fehlt.") List<Long> folderIds) {
     }
+
+    /** „Seite speichern“ (FA-E.4.1); {@code title} gilt, falls die Seite sich nicht laden lässt. */
+    public record SavePage(@NotBlank(message = "Bitte eine Adresse angeben.") String url,
+                           @Size(max = 1000, message = "Der Titel darf höchstens 1000 Zeichen lang sein.") String title,
+                           List<Long> saveFolderIds) {
+    }
 }

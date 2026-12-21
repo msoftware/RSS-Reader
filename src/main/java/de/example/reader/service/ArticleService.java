@@ -57,9 +57,16 @@ public class ArticleService {
         if (!sort.equals("newest") && !sort.equals("oldest")) {
             throw ApiException.badRequest("sort muss newest oder oldest sein.");
         }
+        boolean pages = false;
+        if (query.origin() != null) {
+            if (!query.origin().equals("PAGE")) {
+                throw ApiException.badRequest("origin kann nur PAGE sein.");
+            }
+            pages = true;
+        }
         Cursor cursor = Cursor.decode(query.cursor());
         ArticleFilter filter = new ArticleFilter(query.feedId(), query.feedFolderId(), query.saveFolderId(),
-                query.starred(), query.unreadOnly(), sort.equals("oldest"), query.includeHidden(),
+                query.starred(), pages, query.unreadOnly(), sort.equals("oldest"), query.includeHidden(),
                 cursor == null ? null : cursor.key(), cursor == null ? null : cursor.id(), size + 1);
         List<ArticleRow> rows = new ArrayList<>(articles.findRows(filter));
         String next = null;

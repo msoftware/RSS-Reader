@@ -45,7 +45,7 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, Article
      */
     @Query(nativeQuery = true, value = """
             select a.id from article a
-            where a.read = true and a.starred = false
+            where a.read = true and a.starred = false and a.origin = 'FEED'
               and a.published_at < :cutoff and a.fetched_at < :cutoff
               and not exists (select 1 from saved_article s where s.article_id = a.id)
               and a.id not in (
@@ -99,4 +99,28 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, Article
 
     @Query("select a.guidHash from Article a where a.feed.id = :feedId and a.guidHash in :hashes")
     List<String> findExistingGuidHashes(@Param("feedId") Long feedId, @Param("hashes") Collection<String> hashes);
+
+    /** Gespeicherte Seite mit dieser URL (FA-E.4.3). */
+    @Query("select a from Article a where a.origin = de.example.reader.domain.ArticleOrigin.PAGE and a.guidHash = :hash")
+    List<Article> findPagesByGuidHash(@Param("hash") String hash);
+
+    @Query("""
+            select count(a) from Article a
+            where a.origin = de.example.reader.domain.ArticleOrigin.PAGE and a.read = false""")
+    long countUnreadPages();
+
+    /** Noch nicht als geöffnet gezählte Artikel (FA-E.8.3). */
+    @Query("select a from Article a left join fetch a.feed where a.id in :ids and a.openedAt is null")
+    List<Article> findNotOpened(@Param("ids") Collection<Long> ids);
+
+    /** Veröffentlichungsdatum des neuesten Artikels je Abo (FA-E.8.1). */
+    @Query("select a.feed.id, max(a.publishedAt) from Article a where a.feed is not null group by a.feed.id")
+    List<Object[]> findLatestPublishedByFeed();
+
+    /** Artikel mit Stern oder in einem Speicherordner je Abo (FA-E.8.1). */
+    @Query("""
+            select a.feed.id, count(a) from Article a where a.feed is not null
+            and (a.starred = true or exists (select 1 from SavedArticle s where s.article = a))
+            group by a.feed.id""")
+    List<Object[]> countKeptByFeed();
 }

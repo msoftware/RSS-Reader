@@ -1,6 +1,7 @@
 package de.example.reader.web.dto;
 
 import de.example.reader.domain.Article;
+import de.example.reader.domain.ArticleOrigin;
 
 import java.time.Instant;
 import java.util.List;
@@ -23,11 +24,14 @@ public record ArticleDto(
         boolean hidden,
         Integer readingTimeMinutes,
         Integer videoDurationSeconds,
+        ArticleOrigin origin,
+        boolean fetchFailed,
         List<Long> saveFolderIds) {
 
     public static ArticleDto of(Article a, List<Long> saveFolderIds) {
         return new ArticleDto(a.getId(), a.getFeedId(), a.getFeedTitle(), a.getTitle(), a.getLink(), a.getAuthor(),
                 a.getSummary(), a.getContent(), a.getImageUrl(), a.getPublishedAt(), a.isRead(), a.isStarred(),
-                a.getStarredAt(), a.isHidden(), a.getReadingTimeMinutes(), a.getVideoDurationSeconds(), saveFolderIds);
+                a.getStarredAt(), a.isHidden(), a.getReadingTimeMinutes(), a.getVideoDurationSeconds(), a.getOrigin(), a.isFetchFailed(),
+                saveFolderIds);
     }
 }

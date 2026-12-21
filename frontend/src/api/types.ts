@@ -113,6 +113,8 @@ export interface SaveFolder {
 export interface Subscriptions {
   totalUnread: number;
   starredCount: number;
+  /** Ungelesene gespeicherte Seiten (FA-E.4.3) */
+  pagesUnread: number;
   saveFolders: SaveFolder[];
   folders: FeedFolder[];
   feeds: Feed[];
@@ -121,9 +123,12 @@ export interface Subscriptions {
 export interface Counts {
   total: number;
   starred: number;
+  pagesUnread: number;
   feeds: Record<string, number>;
   folders: Record<string, number>;
 }
+
+export type ArticleOrigin = 'FEED' | 'PAGE';
 
 export interface ArticleListItem {
   id: number;
@@ -143,6 +148,10 @@ export interface ArticleListItem {
   readingTimeMinutes: number | null;
   /** Laufzeit eines Videos: null = kein Video, 0 = unbekannt (FA-E.7.3) */
   videoDurationSeconds: number | null;
+  /** FEED = aus einem Abo, PAGE = über „Seite speichern“ (FA-E.4.3) */
+  origin: ArticleOrigin;
+  /** Gespeicherte Seite ließ sich nicht laden (FA-E.4.4) */
+  fetchFailed: boolean;
   saveFolderIds: number[];
   /** Nur bei Suchtreffern: HTML-kodiert, Fundstellen in <mark> */
   titleHighlight?: string | null;
@@ -307,4 +316,41 @@ export interface ProblemDetail {
   status?: number;
   detail?: string;
   candidates?: FeedCandidate[];
+}
+
+/** Antwort auf „Seite speichern“ (Abschnitt 10.4) */
+export interface SavedPage {
+  page: Article;
+  /** War schon gespeichert, nur die Speicherordner kamen dazu */
+  existing: boolean;
+  /** Seite ließ sich nicht laden, ist aber trotzdem gespeichert */
+  error: string | null;
+  /** Feeds, die die Seite anbietet (FA-E.4.5) */
+  feeds: FeedCandidate[];
+}
+
+export type FeedStatus = 'OK' | 'INACTIVE' | 'ERROR';
+
+/** Eine Zeile der Statistik-Tabelle (FA-E.8.1) */
+export interface FeedStat {
+  feedId: number;
+  title: string;
+  folderId: number | null;
+  folderName: string | null;
+  paused: boolean;
+  articlesPerWeek: number;
+  lastArticleAt: string | null;
+  unread: number;
+  /** Anteil geöffneter Artikel der letzten 30 Tage, null ohne neue Artikel */
+  openedPercent: number | null;
+  starredOrSaved: number;
+  status: FeedStatus;
+  errorSince: string | null;
+  lastError: string | null;
+}
+
+export interface DailyCount {
+  /** yyyy-MM-dd */
+  day: string;
+  newArticles: number;
 }

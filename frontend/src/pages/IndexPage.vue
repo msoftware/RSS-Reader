@@ -49,7 +49,7 @@
         </q-btn>
       </template>
       <q-select
-        v-else-if="view && view.kind !== 'starred' && view.kind !== 'saved'"
+        v-else-if="view && !isCollection"
         :model-value="settings.settings.sortOrder"
         dense
         borderless
@@ -65,7 +65,7 @@
         @update:model-value="setSort"
       />
       <q-btn
-        v-if="view && view.kind !== 'search' && view.kind !== 'starred' && view.kind !== 'saved'"
+        v-if="view && view.kind !== 'search' && !isCollection"
         flat
         dense
         round
@@ -117,6 +117,8 @@ const view = computed<ArticleView | null>(() => {
       return { kind: 'all' };
     case 'starred':
       return { kind: 'starred' };
+    case 'pages':
+      return { kind: 'pages' };
     case 'feed':
       return { kind: 'feed', id };
     case 'folder':
@@ -150,6 +152,8 @@ const title = computed(() => {
       return 'Alle Artikel';
     case 'starred':
       return 'Mit Stern';
+    case 'pages':
+      return 'Gespeicherte Seiten';
     case 'feed':
       return subscriptions.feedById(v.id)?.title ?? 'Abo';
     case 'folder':
@@ -172,7 +176,16 @@ const unreadLabel = computed(() => {
   if (v.kind === 'all' || v.kind === 'feed' || v.kind === 'folder') {
     return `(${articles.unreadInView} ungelesen)`;
   }
+  if (v.kind === 'pages' && subscriptions.pagesUnread > 0) {
+    return `(${subscriptions.pagesUnread} ungelesen)`;
+  }
   return '';
+});
+
+/** Sammlungen zeigen immer alle Artikel in fester Reihenfolge */
+const isCollection = computed(() => {
+  const kind = view.value?.kind;
+  return kind === 'starred' || kind === 'saved' || kind === 'pages';
 });
 
 const searchScope = computed(() => {

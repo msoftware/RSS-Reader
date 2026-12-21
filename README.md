@@ -6,6 +6,8 @@ Durchscrollen automatisch als gelesen. Mit Sternen, Speicherordnern, Volltextsuc
 -Export, Tastaturkürzeln sowie Regeln, die neue Artikel automatisch markieren, speichern, ausblenden
 oder als Push-Nachricht über [ntfy](https://ntfy.sh/) melden. Seiten ohne Feed lassen sich über
 CSS-Selektoren abonnieren, und je Abo gibt es Volltext, Umschreib-Regeln und ein eigenes Intervall.
+Beliebige Webseiten lassen sich per Bookmarklet speichern, und eine Statistik-Seite hilft beim Aufräumen
+der Abos.
 
 Backend: Spring Boot 4.2, Hibernate ORM 7, H2 (Datei), Flyway, ROME, jsoup, Hibernate Search mit Lucene.
 Frontend: Vue 3, Quasar 2, Pinia, Vue Router, Axios. Beides wird zu einem JAR gebaut.
@@ -100,6 +102,16 @@ melden neue Artikel auch direkt über ihr Kontextmenü („Bei neuen Artikeln be
 - **Lesezeit** steht neben dem Datum (kompakte Ansicht: im Tooltip). Unter „Einstellungen“ lässt sich
   für Videos die Laufzeit einschalten.
 
+### Seiten speichern und Statistik
+
+- **Seite speichern** (Symbol in der Kopfzeile): Adresse eingeben, Speicherordner wählen. Die App legt
+  den Haupttext der Seite ab; sie steht unter „Gespeicherte Seiten“ und wird nie automatisch gelöscht.
+  Das **Bookmarklet** unter „Einstellungen“ in die Lesezeichenleiste ziehen: Ein Klick darauf öffnet
+  die aktuelle Seite direkt im Speicherdialog, bietet sie einen Feed an, lässt er sich dort abonnieren.
+- **Statistiken** (Menü oben rechts): Artikel pro Woche, letzter Artikel, ungelesene, geöffnete und
+  gespeicherte Artikel je Abo, dazu der Status (inaktiv seit 90 Tagen, fehlerhaft). Mit den Filtern
+  „Nur inaktive“ und „Nur fehlerhafte“ und der Mehrfachauswahl lassen sich Abos gesammelt abbestellen.
+
 ## Backup
 
 Ein Backup ist eine Kopie des Datenordners **bei gestoppter Anwendung**:
@@ -183,9 +195,9 @@ gelesen, `1`/`2` erweiterte/kompakte Ansicht, `/` Suche.
 ├── src/main/java/de/example/reader/
 │   ├── domain/                  JPA-Entitäten
 │   ├── repository/              Spring Data und Listenabfragen mit Cursor
-│   ├── service/                 Abos, Artikel, Abruf, Aufbewahrung, Einstellungen
+│   ├── service/                 Abos, Artikel, Abruf, Aufbewahrung, Seiten, Statistik, Einstellungen
 │   ├── fetch/                   HTTP-Abruf, Parser (ROME), Feed-Erkennung, HTML-Bereinigung
-│   ├── process/                 Volltext, Umschreib-Regeln, Lesezeit, Web-Feeds aus HTML
+│   ├── process/                 Volltext, Umschreib-Regeln, Lesezeit, Web-Feeds, Seiten auslesen
 │   ├── search/                  Hibernate Search: Analyzer, Suche, Indexpflege
 │   ├── opml/                    Import und Export
 │   ├── rules/                   Regel-Engine, Regeln verwalten, testen und anwenden
@@ -199,7 +211,7 @@ gelesen, `1`/`2` erweiterte/kompakte Ansicht, `/` Suche.
     ├── src/stores/              Pinia: subscriptions, articles, settings
     ├── src/composables/         useMarkReadOnScroll, useKeyboardShortcuts
     ├── src/components/          ArticleList, ArticleRow, ArticleCard, ArticleContent, NavTree, Dialoge
-    ├── src/pages/               Artikelliste, Einzelartikel, Regeln, Einstellungen
+    ├── src/pages/               Artikelliste, Einzelartikel, Regeln, Statistik, Seite speichern, Einstellungen
     ├── test/unit/               Vitest
     └── e2e/                     Playwright
 ```

@@ -109,14 +109,14 @@ import { useSubscriptionsStore } from '@/stores/subscriptions';
 import ScraperFields from './ScraperFields.vue';
 import WebPreviewTable from './WebPreviewTable.vue';
 
-const props = defineProps<{ folderId?: number | null }>();
+const props = defineProps<{ folderId?: number | null; initialUrl?: string }>();
 defineEmits([...useDialogPluginComponent.emits]);
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } = useDialogPluginComponent<Feed>();
 
 const $q = useQuasar();
 const subscriptions = useSubscriptionsStore();
 const source = ref<'feed' | 'web'>('feed');
-const url = ref('');
+const url = ref(props.initialUrl ?? '');
 const folderId = ref<number | null>(props.folderId ?? null);
 const error = ref<string | null>(null);
 const busy = ref(false);

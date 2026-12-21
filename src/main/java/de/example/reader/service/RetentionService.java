@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * Löscht täglich gelesene Artikel, die älter als {@code retentionDays} sind (Abschnitt 3).
- * Artikel mit Stern oder in einem Speicherordner bleiben immer erhalten.
+ * Artikel mit Stern oder in einem Speicherordner und gespeicherte Seiten bleiben immer erhalten.
  */
 @Service
 public class RetentionService {
@@ -28,16 +28,19 @@ public class RetentionService {
     private final NotificationLogRepository notificationLogs;
     private final SettingsService settings;
     private final IndexSyncService indexSync;
+    private final FeedStatsService stats;
     private final Clock clock;
     private final int keepPerFeed;
 
     public RetentionService(ArticleRepository articles, NotificationLogRepository notificationLogs,
-                            SettingsService settings, IndexSyncService indexSync, Clock clock,
+                            SettingsService settings, IndexSyncService indexSync, FeedStatsService stats,
+                            Clock clock,
                             @Value("${reader.retention.keep-per-feed:200}") int keepPerFeed) {
         this.articles = articles;
         this.notificationLogs = notificationLogs;
         this.settings = settings;
         this.indexSync = indexSync;
+        this.stats = stats;
         this.clock = clock;
         this.keepPerFeed = keepPerFeed;
     }
@@ -60,6 +63,7 @@ public class RetentionService {
         Instant cutoff = clock.instant().minus(Duration.ofDays(settings.get().retentionDays()));
         // Benachrichtigungs-Log: 30 Tage reichen für Drosselung und Fehlersuche
         notificationLogs.deleteOlderThan(clock.instant().minus(Duration.ofDays(30)));
+        stats.cleanup();
         List<Long> ids = articles.findExpiredIds(cutoff, keep);
         int deleted = 0;
         for (int i = 0; i < ids.size(); i += 1000) {

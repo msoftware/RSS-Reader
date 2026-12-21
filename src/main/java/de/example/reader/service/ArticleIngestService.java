@@ -48,10 +48,11 @@ public class ArticleIngestService {
     private final RuleRunner ruleRunner;
     private final ContentProcessor processor;
     private final FeedSettingsCodec codec;
+    private final FeedStatsService stats;
 
     public ArticleIngestService(FeedRepository feeds, FeedFolderRepository folders, ArticleRepository articles,
                                 IndexSyncService indexSync, SettingsService settings, RuleRunner ruleRunner,
-                                ContentProcessor processor, FeedSettingsCodec codec) {
+                                ContentProcessor processor, FeedSettingsCodec codec, FeedStatsService stats) {
         this.feeds = feeds;
         this.folders = folders;
         this.articles = articles;
@@ -60,6 +61,7 @@ public class ArticleIngestService {
         this.ruleRunner = ruleRunner;
         this.processor = processor;
         this.codec = codec;
+        this.stats = stats;
     }
 
     /** Legt ein neues Abo an und speichert die bereits abgerufenen Artikel (FA-1.3). */
@@ -164,6 +166,9 @@ public class ArticleIngestService {
     public void markError(Long feedId, String error, Instant now) {
         feeds.findById(feedId).ifPresent(feed -> {
             feed.setLastFetchedAt(now);
+            if (feed.getErrorCount() == 0) {
+                feed.setErrorSince(now);
+            }
             feed.setErrorCount(feed.getErrorCount() + 1);
             feed.setLastError(TextUtils.limit(error, 2000));
         });
@@ -228,6 +233,8 @@ public class ArticleIngestService {
         // FA-E.2.4: Duplikaterkennung → Regeln → Speichern und Indizieren
         Map<Article, RuleOutcome> outcomes = ruleRunner.beforeSave(toSave, now);
         articles.saveAll(toSave);
+        // FA-E.8.3: Zähler überstehen die Aufbewahrungs-Löschung
+        stats.recordNew(feed.getId(), toSave.stream().map(Article::getPublishedAt).toList());
         ruleRunner.afterSave(outcomes, now, notify);
         return toSave.size();
     }
@@ -257,6 +264,7 @@ public class ArticleIngestService {
         feed.setLastFetchedAt(now);
         feed.setLastSuccessAt(now);
         feed.setErrorCount(0);
+        feed.setErrorSince(null);
         feed.setLastError(null);
     }
 }

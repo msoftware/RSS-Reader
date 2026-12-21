@@ -64,12 +64,13 @@ public class SubscriptionController {
         List<SaveFolderDto> saveFolderDtos = saveFolders.list().stream()
                 .map(f -> SaveFolderDto.of(f, saved.getOrDefault(f.getId(), 0L)))
                 .toList();
-        return new SubscriptionsDto(counts.total(), counts.starred(), saveFolderDtos, folders, withoutFolder);
+        return new SubscriptionsDto(counts.total(), counts.starred(), counts.pages(), saveFolderDtos, folders,
+                withoutFolder);
     }
 
     @GetMapping("/counts")
     public CountsDto counts() {
         UnreadCounts counts = subscriptions.counts();
-        return new CountsDto(counts.total(), counts.starred(), counts.feeds(), counts.folders());
+        return new CountsDto(counts.total(), counts.starred(), counts.pages(), counts.feeds(), counts.folders());
     }
 }

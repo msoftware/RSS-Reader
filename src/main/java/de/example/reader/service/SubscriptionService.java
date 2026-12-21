@@ -42,6 +42,6 @@ public class SubscriptionService {
                 byFolder.merge(feed.getFolderId(), count, Long::sum);
             }
         }
-        return new UnreadCounts(byFeed, byFolder, total, articles.countStarred());
+        return new UnreadCounts(byFeed, byFolder, total, articles.countStarred(), articles.countUnreadPages());
     }
 }

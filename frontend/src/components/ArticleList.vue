@@ -150,6 +150,9 @@ const emptyText = computed(() => {
   if (view?.kind === 'starred') {
     return 'Noch keine Artikel mit Stern.';
   }
+  if (view?.kind === 'pages') {
+    return 'Noch keine gespeicherten Seiten. Speichere eine über „Seite speichern“ oben oder mit dem Bookmarklet aus den Einstellungen.';
+  }
   if (view?.kind === 'saved') {
     return 'In diesem Speicherordner liegen noch keine Artikel.';
   }

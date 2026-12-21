@@ -3,10 +3,12 @@ import type {
   Article,
   ArticlePage,
   Counts,
+  DailyCount,
   Feed,
   FeedFolder,
   FeedSettings,
   FeedSettingsPreview,
+  FeedStat,
   NotificationSettings,
   NotificationSettingsUpdate,
   NotificationTestResult,
@@ -16,6 +18,7 @@ import type {
   RuleDraft,
   RuleTestResult,
   SaveFolder,
+  SavedPage,
   ScraperConfig,
   SearchResult,
   Settings,
@@ -29,6 +32,7 @@ export interface ArticleListParams {
   feedFolderId?: number;
   saveFolderId?: number;
   starred?: boolean;
+  origin?: 'PAGE';
   unreadOnly?: boolean;
   includeHidden?: boolean;
   sort?: SortOrder;
@@ -93,6 +97,8 @@ export const api = {
     (starred ? http.put(`/articles/${id}/star`) : http.delete(`/articles/${id}/star`)).then(
       (r) => r.data as { id: number; starred: boolean },
     ),
+  reportOpened: (ids: number[]) =>
+    http.post<{ updated: number }>('/articles/opened', { ids }).then((r) => r.data),
   setSaveFolders: (id: number, folderIds: number[]) =>
     http
       .put<{ saveFolderIds: number[] }>(`/articles/${id}/save-folders`, { folderIds })
@@ -134,6 +140,19 @@ export const api = {
       .post<{ updated: number }>(`/rules/${id}/apply`, null, { params: { dryRun } })
       .then((r) => r.data.updated),
 
+  savePage: (url: string, title: string | null, saveFolderIds: number[]) =>
+    http.post<SavedPage>('/pages', { url, title, saveFolderIds }).then((r) => r.data),
+  refetchPage: (id: number) => http.post<Article>(`/pages/${id}/refetch`).then((r) => r.data),
+  deletePage: (id: number) => http.delete(`/pages/${id}`).then(() => undefined),
+
+  feedStats: () => http.get<FeedStat[]>('/stats/feeds').then((r) => r.data),
+  dailyStats: (days: number, feedFolderId: number | null) =>
+    http
+      .get<DailyCount[]>('/stats/daily', {
+        params: { days, ...(feedFolderId !== null ? { feedFolderId } : {}) },
+      })
+      .then((r) => r.data),
+
   notificationSettings: () =>
     http.get<NotificationSettings>('/notifications/settings').then((r) => r.data),
   updateNotificationSettings: (update: NotificationSettingsUpdate) =>
@@ -149,4 +168,12 @@ export function beaconMarkRead(ids: number[]): boolean {
   }
   // Text statt JSON-Blob: sendBeacon erlaubt nur CORS-sichere Inhaltstypen ohne Preflight
   return navigator.sendBeacon('/api/articles/mark-read', JSON.stringify({ ids, read: true }));
+}
+
+/** Geöffnete Artikel beim Verlassen der Seite per sendBeacon melden (FA-E.8.3). */
+export function beaconOpened(ids: number[]): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.sendBeacon !== 'function') {
+    return false;
+  }
+  return navigator.sendBeacon('/api/articles/opened', JSON.stringify({ ids }));
 }

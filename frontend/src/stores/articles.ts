@@ -1,6 +1,6 @@
 import { defineStore, acceptHMRUpdate } from 'pinia';
 import { computed, ref } from 'vue';
-import { api, beaconMarkRead } from '@/api/api';
+import { api, beaconMarkRead, beaconOpened } from '@/api/api';
 import type { Article, ArticleListItem, SortOrder } from '@/api/types';
 import { createMarkReadQueue, type MarkReadQueue } from '@/composables/useMarkReadOnScroll';
 import { useSubscriptionsStore } from './subscriptions';
@@ -11,6 +11,7 @@ export const PAGE_SIZE = 50;
 export type ArticleView =
   | { kind: 'all' }
   | { kind: 'starred' }
+  | { kind: 'pages' }
   | { kind: 'feed'; id: number }
   | { kind: 'folder'; id: number }
   | { kind: 'saved'; id: number }
@@ -36,6 +37,20 @@ export function viewKey(view: ArticleView, options: ListOptions): string {
 }
 
 let queue: MarkReadQueue | null = null;
+/** Geöffnete Artikel für die Statistik (FA-E.8.3), gebündelt wie der Lesestatus */
+let openedQueue: MarkReadQueue | null = null;
+const reportedOpened = new Set<number>();
+
+function flushOnLeave(flush: () => void) {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        flush();
+      }
+    });
+  }
+}
 
 export const useArticlesStore = defineStore('articles', () => {
   const subscriptions = useSubscriptionsStore();
@@ -72,17 +87,29 @@ export const useArticlesStore = defineStore('articles', () => {
         beacon: beaconMarkRead,
         onError: () => reportError(new Error('Der Lesestatus konnte nicht gespeichert werden.')),
       });
-      if (typeof window !== 'undefined') {
-        const flush = () => queue?.flushWithBeacon();
-        window.addEventListener('pagehide', flush);
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'hidden') {
-            flush();
-          }
-        });
-      }
+      flushOnLeave(() => queue?.flushWithBeacon());
     }
     return queue;
+  }
+
+  /** Meldet einen aufgeklappten oder im Original geöffneten Artikel, je Artikel einmal. */
+  function reportOpened(id: number) {
+    if (reportedOpened.has(id)) {
+      return;
+    }
+    reportedOpened.add(id);
+    if (!openedQueue) {
+      // Fehler hier sind unkritisch: es fehlt nur ein Zähler in der Statistik
+      openedQueue = createMarkReadQueue({ send: api.reportOpened, beacon: beaconOpened });
+      flushOnLeave(() => openedQueue?.flushWithBeacon());
+    }
+    openedQueue.add(id);
+  }
+
+  /** „Original öffnen“: gilt als gelesen und als geöffnet. */
+  function openedOriginal(id: number) {
+    markRead(id);
+    reportOpened(id);
   }
 
   async function fetchPage(currentView: ArticleView, cursor: string | null, page: number) {
@@ -109,6 +136,7 @@ export const useArticlesStore = defineStore('articles', () => {
       ...(currentView.kind === 'folder' ? { feedFolderId: currentView.id } : {}),
       ...(currentView.kind === 'saved' ? { saveFolderId: currentView.id } : {}),
       ...(currentView.kind === 'starred' ? { starred: true } : {}),
+      ...(currentView.kind === 'pages' ? { origin: 'PAGE' as const } : {}),
       unreadOnly: options.value.unreadOnly,
       ...(options.value.includeHidden ? { includeHidden: true } : {}),
       sort: options.value.sort,
@@ -217,6 +245,9 @@ export const useArticlesStore = defineStore('articles', () => {
     if (!item.hidden) {
       subscriptions.applyReadDelta(item.feedId, -1);
     }
+    if (item.origin === 'PAGE') {
+      subscriptions.applyPagesDelta(-1);
+    }
     markReadQueue().add(id);
   }
 
@@ -239,6 +270,9 @@ export const useArticlesStore = defineStore('articles', () => {
     updateLocal(id, { read: false });
     if (!item.hidden) {
       subscriptions.applyReadDelta(item.feedId, 1);
+    }
+    if (item.origin === 'PAGE') {
+      subscriptions.applyPagesDelta(1);
     }
     try {
       await q.flush();
@@ -306,7 +340,38 @@ export const useArticlesStore = defineStore('articles', () => {
     selectedId.value = id;
     openId.value = id;
     markRead(id);
+    reportOpened(id);
     await loadDetail(id);
+  }
+
+  /** Gespeicherte Seite erneut laden (FA-E.4.4); Lesestatus, Stern und Ordner bleiben. */
+  async function refetchPage(id: number): Promise<Article> {
+    const article = await api.refetchPage(id);
+    const item = find(id);
+    const local = item
+      ? { read: item.read, starred: item.starred, saveFolderIds: item.saveFolderIds }
+      : {};
+    const merged = { ...article, ...local };
+    if (item) {
+      Object.assign(item, merged);
+    }
+    details.value[id] = merged;
+    return merged;
+  }
+
+  /** Gespeicherte Seite endgültig löschen. */
+  async function deletePage(id: number) {
+    await api.deletePage(id);
+    const item = find(id);
+    if (item) {
+      if (!item.read) subscriptions.applyPagesDelta(-1);
+      if (item.starred) subscriptions.applyStarDelta(-1);
+      item.saveFolderIds.forEach((f) => subscriptions.applySaveFolderDelta(f, -1));
+    }
+    items.value = items.value.filter((a) => a.id !== id);
+    delete details.value[id];
+    if (openId.value === id) openId.value = null;
+    if (selectedId.value === id) selectedId.value = null;
   }
 
   function close() {
@@ -439,6 +504,10 @@ export const useArticlesStore = defineStore('articles', () => {
     loadMore,
     find,
     markRead,
+    reportOpened,
+    openedOriginal,
+    refetchPage,
+    deletePage,
     markUnread,
     toggleRead,
     shouldSkipAutoRead,
@@ -459,6 +528,9 @@ export const useArticlesStore = defineStore('articles', () => {
 export function resetMarkReadQueue() {
   queue?.dispose();
   queue = null;
+  openedQueue?.dispose();
+  openedQueue = null;
+  reportedOpened.clear();
 }
 
 if (import.meta.hot) {

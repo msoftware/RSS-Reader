@@ -8,6 +8,7 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: '', name: 'all', component: () => import('@/pages/IndexPage.vue') },
       { path: 'starred', name: 'starred', component: () => import('@/pages/IndexPage.vue') },
+      { path: 'pages', name: 'pages', component: () => import('@/pages/IndexPage.vue') },
       { path: 'feed/:id(\\d+)', name: 'feed', component: () => import('@/pages/IndexPage.vue') },
       {
         path: 'folder/:id(\\d+)',
@@ -18,6 +19,9 @@ const routes: RouteRecordRaw[] = [
       { path: 'search', name: 'search', component: () => import('@/pages/IndexPage.vue') },
       { path: 'settings', name: 'settings', component: () => import('@/pages/SettingsPage.vue') },
       { path: 'rules', name: 'rules', component: () => import('@/pages/RulesPage.vue') },
+      { path: 'stats', name: 'stats', component: () => import('@/pages/StatsPage.vue') },
+      // Ziel des Bookmarklets (FA-E.4.5)
+      { path: 'save', name: 'save', component: () => import('@/pages/SavePage.vue') },
       {
         path: 'article/:id(\\d+)',
         name: 'article',

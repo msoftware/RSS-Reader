@@ -1,5 +1,7 @@
 package de.example.reader.repository;
 
+import de.example.reader.domain.ArticleOrigin;
+
 import java.time.Instant;
 
 /** Artikel für Listen, ohne den vollen Inhalt. {@code sortKey} ist der Wert, nach dem die Liste sortiert ist. */
@@ -18,5 +20,7 @@ public record ArticleRow(
         boolean hidden,
         Integer readingTimeMinutes,
         Integer videoDurationSeconds,
+        ArticleOrigin origin,
+        boolean fetchFailed,
         Instant sortKey) {
 }

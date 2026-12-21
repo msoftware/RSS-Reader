@@ -23,12 +23,14 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
   ]);
   const totalUnread = computed(() => data.value?.totalUnread ?? 0);
   const starredCount = computed(() => data.value?.starredCount ?? 0);
+  const pagesUnread = computed(() => data.value?.pagesUnread ?? 0);
   const hasFeeds = computed(() => allFeeds.value.length > 0);
 
   const navOrder = computed<NavEntry[]>(() => {
     const entries: NavEntry[] = [
       { key: 'all', path: '/' },
       { key: 'starred', path: '/starred' },
+      { key: 'pages', path: '/pages' },
     ];
     saveFolders.value.forEach((f) =>
       entries.push({ key: `saved-${f.id}`, path: `/saved/${f.id}` }),
@@ -62,6 +64,7 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     }
     data.value.totalUnread = counts.total;
     data.value.starredCount = counts.starred;
+    data.value.pagesUnread = counts.pagesUnread;
     allFeeds.value.forEach((feed) => {
       feed.unreadCount = counts.feeds[String(feed.id)] ?? 0;
     });
@@ -99,6 +102,13 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     }
   }
 
+  /** Ungelesene gespeicherte Seiten (FA-E.4.3) */
+  function applyPagesDelta(delta: number) {
+    if (data.value) {
+      data.value.pagesUnread = Math.max(0, data.value.pagesUnread + delta);
+    }
+  }
+
   function applyStarDelta(delta: number) {
     if (data.value) {
       data.value.starredCount = Math.max(0, data.value.starredCount + delta);
@@ -121,6 +131,7 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     allFeeds,
     totalUnread,
     starredCount,
+    pagesUnread,
     hasFeeds,
     navOrder,
     load,
@@ -130,6 +141,7 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     saveFolderById,
     applyReadDelta,
     applyStarDelta,
+    applyPagesDelta,
     applySaveFolderDelta,
   };
 });

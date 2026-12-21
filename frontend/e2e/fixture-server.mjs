@@ -48,6 +48,19 @@ const routes = {
      <article class="teaser"><h2>Ohne Link</h2></article>
      </body></html>`,
   ],
+  '/magazin/artikel': () => [
+    'text/html',
+    `<!doctype html><html lang="de"><head><title>Wärmepumpen | Magazin</title>
+     <meta property="og:title" content="Wärmepumpen im Altbau">
+     <meta name="author" content="Erika Beispiel">
+     <link rel="alternate" type="application/rss+xml" title="Magazin-Feed" href="/news.xml"></head>
+     <body><nav><a href="/">Start</a> <a href="/themen">Themen</a></nav>
+     <article><h1>Wärmepumpen im Altbau</h1>
+     <p>Viele Hausbesitzer fragen sich, ob eine Wärmepumpe auch im unsanierten Altbau sinnvoll ist, oder ob erst gedämmt werden muss.</p>
+     <p>Feldtests zeigen gute Werte, wenn die Vorlauftemperatur sorgfältig eingestellt wird und einzelne Räume größere Heizkörper bekommen.</p>
+     <p>Entscheidend ist eine ehrliche Heizlastberechnung, denn sie zeigt, welche Leistung wirklich gebraucht wird.</p>
+     </article><footer>Impressum</footer></body></html>`,
+  ],
   '/site.html': () => [
     'text/html',
     `<!doctype html><html><head><title>Seite</title>

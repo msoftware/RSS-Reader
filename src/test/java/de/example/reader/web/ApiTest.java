@@ -298,6 +298,64 @@ class ApiTest extends IntegrationTest {
     }
 
     @Test
+    void pagesAndStatsOverApi() throws Exception {
+        serve("/seite", "saved-page.html", "text/html; charset=utf-8");
+        String saved = mvc.perform(post("/api/pages").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'url':'" + url("/seite") + "','saveFolderIds':[]}")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.existing").value(false))
+                .andExpect(jsonPath("$.error").doesNotExist())
+                .andExpect(jsonPath("$.feeds[0].type").value("rss"))
+                .andExpect(jsonPath("$.page.origin").value("PAGE"))
+                .andExpect(jsonPath("$.page.fetchFailed").value(false))
+                .andExpect(jsonPath("$.page.title").value("Wärmepumpen im Altbau"))
+                .andReturn().getResponse().getContentAsString();
+        String pageId = saved.replaceAll("(?s).*?\"page\":\\{\"id\":(\\d+).*", "$1");
+        mvc.perform(post("/api/pages").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'url':'" + url("/seite") + "'}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.existing").value(true));
+        mvc.perform(post("/api/pages").contentType(MediaType.APPLICATION_JSON).content(json("{'url':''}")))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(get("/api/articles").param("origin", "PAGE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].origin").value("PAGE"));
+        mvc.perform(get("/api/articles").param("origin", "FEED")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/counts")).andExpect(jsonPath("$.pagesUnread").value(1));
+        mvc.perform(get("/api/subscriptions")).andExpect(jsonPath("$.pagesUnread").value(1));
+        mvc.perform(post("/api/pages/" + pageId + "/refetch"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(Integer.parseInt(pageId)));
+
+        // Geöffnete Artikel, auch per sendBeacon als Text
+        mvc.perform(post("/api/articles/opened").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'ids':[" + pageId + "]}")))
+                .andExpect(jsonPath("$.updated").value(1));
+        mvc.perform(post("/api/articles/opened").contentType(MediaType.TEXT_PLAIN)
+                        .content("{\"ids\":[" + pageId + "]}"))
+                .andExpect(jsonPath("$.updated").value(0));
+        mvc.perform(post("/api/articles/opened").contentType(MediaType.TEXT_PLAIN).content("{}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(delete("/api/pages/" + pageId)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/pages/" + pageId)).andExpect(status().isNotFound());
+
+        Feed feed = feed("https://example.org/stats.xml", "Statistik-Feed", null);
+        mvc.perform(get("/api/stats/feeds"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].feedId").value(feed.getId()))
+                .andExpect(jsonPath("$[0].status").value("OK"))
+                .andExpect(jsonPath("$[0].openedPercent").doesNotExist());
+        mvc.perform(get("/api/stats/daily").param("days", "7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(7)))
+                .andExpect(jsonPath("$[6].day").value(java.time.LocalDate.now().toString()));
+        mvc.perform(get("/api/stats/daily").param("days", "400")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void feedToolsOverApi() throws Exception {
         serve("/news/", "web-news.html", "text/html; charset=utf-8");
         String scraper = "'scraper':{'itemSelector':'article.teaser','titleSelector':'h2','linkSelector':'a.more',"

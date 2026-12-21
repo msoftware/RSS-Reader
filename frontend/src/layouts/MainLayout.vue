@@ -49,6 +49,18 @@
           flat
           dense
           round
+          icon="bookmark_add"
+          aria-label="Seite speichern"
+          data-test="save-page"
+          @click="openSavePage()"
+        >
+          <q-tooltip>Seite speichern</q-tooltip>
+        </q-btn>
+
+        <q-btn
+          flat
+          dense
+          round
           icon="refresh"
           aria-label="Aktualisieren"
           :loading="refreshing"
@@ -132,6 +144,10 @@
                   settings.settings.unreadOnly ? 'Alle anzeigen' : 'Nur ungelesene'
                 }}</q-item-section>
               </q-item>
+              <q-item clickable :to="{ name: 'stats' }" data-test="menu-stats">
+                <q-item-section avatar><q-icon name="insights" /></q-item-section>
+                <q-item-section>Statistiken</q-item-section>
+              </q-item>
               <q-item clickable :to="{ name: 'settings' }">
                 <q-item-section avatar><q-icon name="settings" /></q-item-section>
                 <q-item-section>Einstellungen</q-item-section>
@@ -199,6 +215,7 @@ import NavTree from '@/components/NavTree.vue';
 import AddFeedDialog from '@/components/AddFeedDialog.vue';
 import OpmlImportDialog from '@/components/OpmlImportDialog.vue';
 import ShortcutsDialog from '@/components/ShortcutsDialog.vue';
+import SavePageDialog from '@/components/SavePageDialog.vue';
 
 const $q = useQuasar();
 const route = useRoute();
@@ -262,6 +279,11 @@ onBeforeUnmount(() => {
     clearInterval(countsTimer);
   }
 });
+
+/** „Seite speichern“ (FA-E.4.1) */
+function openSavePage() {
+  $q.dialog({ component: SavePageDialog });
+}
 
 function submitSearch() {
   const q = searchText.value.trim();
@@ -408,7 +430,7 @@ useKeyboardShortcuts(
     toggleRead: () => withSelected((id) => void articles.toggleRead(id)),
     openOriginal: () =>
       withSelected((id) => {
-        articles.markRead(id);
+        articles.openedOriginal(id);
         actions.openOriginal(articles.find(id)?.link ?? null);
       }),
     reload: () => {

@@ -9,6 +9,7 @@ import java.time.Instant;
  * @param feedFolderId nur Artikel der Abos in diesem Feed-Ordner
  * @param saveFolderId nur Artikel in diesem Speicherordner (sortiert nach {@code savedAt})
  * @param starred      nur Artikel mit Stern (sortiert nach {@code starredAt})
+ * @param pages        nur gespeicherte Seiten (sortiert nach {@code fetchedAt}, FA-E.4.3)
  * @param unreadOnly   nur ungelesene (gilt nicht für Stern- und Speicherordner-Listen)
  * @param oldestFirst  aufsteigend statt absteigend sortieren
  * @param includeHidden auch von Regeln ausgeblendete Artikel (FA-E.2.3)
@@ -21,6 +22,7 @@ public record ArticleFilter(
         Long feedFolderId,
         Long saveFolderId,
         boolean starred,
+        boolean pages,
         boolean unreadOnly,
         boolean oldestFirst,
         boolean includeHidden,
@@ -29,6 +31,6 @@ public record ArticleFilter(
         int limit) {
 
     public boolean isCollectionView() {
-        return saveFolderId != null || starred;
+        return saveFolderId != null || starred || pages;
     }
 }

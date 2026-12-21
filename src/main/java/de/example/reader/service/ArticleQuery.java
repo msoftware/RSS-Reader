@@ -6,6 +6,7 @@ public record ArticleQuery(
         Long feedFolderId,
         Long saveFolderId,
         boolean starred,
+        String origin,
         boolean unreadOnly,
         boolean includeHidden,
         String sort,

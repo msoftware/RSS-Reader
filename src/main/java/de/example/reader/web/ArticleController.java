@@ -6,6 +6,7 @@ import de.example.reader.service.ArticleDetail;
 import de.example.reader.service.ArticlePage;
 import de.example.reader.service.ArticleQuery;
 import de.example.reader.service.ArticleService;
+import de.example.reader.service.FeedStatsService;
 import de.example.reader.web.dto.ArticleDto;
 import de.example.reader.web.dto.ArticleListItemDto;
 import de.example.reader.web.dto.ArticlePageDto;
@@ -32,10 +33,12 @@ import java.util.List;
 public class ArticleController {
 
     private final ArticleService articles;
+    private final FeedStatsService stats;
     private final JsonMapper jsonMapper;
 
-    public ArticleController(ArticleService articles, JsonMapper jsonMapper) {
+    public ArticleController(ArticleService articles, FeedStatsService stats, JsonMapper jsonMapper) {
         this.articles = articles;
+        this.stats = stats;
         this.jsonMapper = jsonMapper;
     }
 
@@ -44,12 +47,13 @@ public class ArticleController {
                                @RequestParam(required = false) Long feedFolderId,
                                @RequestParam(required = false) Long saveFolderId,
                                @RequestParam(defaultValue = "false") boolean starred,
+                               @RequestParam(required = false) String origin,
                                @RequestParam(defaultValue = "false") boolean unreadOnly,
                                @RequestParam(defaultValue = "false") boolean includeHidden,
                                @RequestParam(defaultValue = "newest") String sort,
                                @RequestParam(required = false) String cursor,
                                @RequestParam(required = false) Integer size) {
-        ArticlePage page = articles.list(new ArticleQuery(feedId, feedFolderId, saveFolderId, starred, unreadOnly,
+        ArticlePage page = articles.list(new ArticleQuery(feedId, feedFolderId, saveFolderId, starred, origin, unreadOnly,
                 includeHidden, sort, cursor, size));
         List<ArticleListItemDto> items = page.rows().stream()
                 .map(r -> ArticleListItemDto.of(r, page.saveFolderIds().getOrDefault(r.id(), List.of())))
@@ -72,16 +76,33 @@ public class ArticleController {
     /** Variante für {@code navigator.sendBeacon} beim Verlassen der Seite (Body als Text). */
     @PostMapping(value = "/mark-read", consumes = MediaType.TEXT_PLAIN_VALUE)
     public Responses.Updated markReadBeacon(@RequestBody String body) {
-        Requests.MarkRead request;
+        return markRead(readBeacon(body, Requests.MarkRead.class));
+    }
+
+    /** Aufgeklappte oder im Original geöffnete Artikel melden, gebündelt wie FA-4.4 (FA-E.8.3). */
+    @PostMapping(value = "/opened", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Responses.Updated opened(@Valid @RequestBody Requests.Ids request) {
+        return new Responses.Updated(stats.recordOpened(request.ids()));
+    }
+
+    @PostMapping(value = "/opened", consumes = MediaType.TEXT_PLAIN_VALUE)
+    public Responses.Updated openedBeacon(@RequestBody String body) {
+        return opened(readBeacon(body, Requests.Ids.class));
+    }
+
+    private <T> T readBeacon(String body, Class<T> type) {
+        T request;
         try {
-            request = jsonMapper.readValue(body, Requests.MarkRead.class);
+            request = jsonMapper.readValue(body, type);
         } catch (JacksonException e) {
             throw ApiException.badRequest("Ungültiger Request-Body.");
         }
-        if (request.ids() == null) {
+        boolean missing = request instanceof Requests.MarkRead m ? m.ids() == null
+                : request instanceof Requests.Ids i && i.ids() == null;
+        if (missing) {
             throw ApiException.badRequest("ids fehlt.");
         }
-        return markRead(request);
+        return request;
     }
 
     /** „Alle als gelesen markieren“ für eine Ansicht (FA-4.7). */

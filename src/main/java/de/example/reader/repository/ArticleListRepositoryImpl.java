@@ -17,12 +17,13 @@ class ArticleListRepositoryImpl implements ArticleListRepository {
     @Override
     public List<ArticleRow> findRows(ArticleFilter filter) {
         String sortExpr = filter.saveFolderId() != null ? "s.savedAt"
-                : filter.starred() ? "a.starredAt" : "a.publishedAt";
+                : filter.starred() ? "a.starredAt"
+                : filter.pages() ? "a.fetchedAt" : "a.publishedAt";
         StringBuilder jpql = new StringBuilder("""
                 select new de.example.reader.repository.ArticleRow(a.id, f.id,
                 coalesce(f.customTitle, f.title, a.feedTitleSnapshot, f.feedUrl),
                 a.title, a.link, a.author, a.summary, a.imageUrl, a.publishedAt, a.read, a.starred, a.hidden,
-                a.readingTimeMinutes, a.videoDurationSeconds, """)
+                a.readingTimeMinutes, a.videoDurationSeconds, a.origin, a.fetchFailed, """)
                 .append(sortExpr)
                 .append(") from Article a left join a.feed f");
         Map<String, Object> params = new HashMap<>();
@@ -41,6 +42,9 @@ class ArticleListRepositoryImpl implements ArticleListRepository {
         }
         if (filter.starred()) {
             jpql.append(" and a.starred = true");
+        }
+        if (filter.pages()) {
+            jpql.append(" and a.origin = de.example.reader.domain.ArticleOrigin.PAGE");
         }
         if (!filter.isCollectionView()) {
             // „Alle Artikel“, Feed-Ordner und Abos zeigen nur Artikel abonnierter Feeds

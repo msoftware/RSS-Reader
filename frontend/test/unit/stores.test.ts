@@ -13,11 +13,18 @@ const apiMock = vi.hoisted(() => ({
   star: vi.fn(),
   setSaveFolders: vi.fn(),
   removeFromSaveFolder: vi.fn(),
+  reportOpened: vi.fn(),
+  refetchPage: vi.fn(),
+  deletePage: vi.fn(),
   settings: vi.fn(),
   updateSettings: vi.fn(),
 }));
 
-vi.mock('@/api/api', () => ({ api: apiMock, beaconMarkRead: vi.fn(() => true) }));
+vi.mock('@/api/api', () => ({
+  api: apiMock,
+  beaconMarkRead: vi.fn(() => true),
+  beaconOpened: vi.fn(() => true),
+}));
 
 import { resetMarkReadQueue, useArticlesStore } from '@/stores/articles';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
@@ -48,6 +55,7 @@ function subscriptions(): Subscriptions {
   return {
     totalUnread: 5,
     starredCount: 1,
+    pagesUnread: 2,
     saveFolders: [{ id: 50, name: 'Später', position: 0, articleCount: 0 }],
     folders: [{ id: 10, name: 'Technik', position: 0, unreadCount: 3, feeds: [feed(1, 10, 3)] }],
     feeds: [feed(2, null, 2)],
@@ -70,6 +78,8 @@ function item(id: number, feedId: number, read = false): ArticleListItem {
     hidden: false,
     readingTimeMinutes: 1,
     videoDurationSeconds: null,
+    origin: 'FEED',
+    fetchFailed: false,
     saveFolderIds: [],
   };
 }
@@ -177,6 +187,56 @@ describe('Stores', () => {
     expect(store.shouldSkipAutoRead(100)).toBe(true);
     expect(store.shouldSkipAutoRead(101)).toBe(false);
     expect(useSubscriptionsStore().totalUnread).toBe(5);
+  });
+
+  it('meldet aufgeklappte und im Original geöffnete Artikel gebündelt und nur einmal', async () => {
+    const store = useArticlesStore();
+    await store.loadView({ kind: 'all' }, { unreadOnly: true, sort: 'newest' });
+    apiMock.article.mockResolvedValue({ ...item(100, 1), content: null, starredAt: null });
+    apiMock.reportOpened.mockResolvedValue({ updated: 2 });
+
+    await store.open(100);
+    store.close();
+    await store.open(100);
+    store.openedOriginal(101);
+
+    expect(store.find(101)?.read).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(apiMock.reportOpened).toHaveBeenCalledTimes(1);
+    expect(apiMock.reportOpened).toHaveBeenCalledWith([100, 101]);
+  });
+
+  it('zeigt gespeicherte Seiten und zählt sie getrennt', async () => {
+    const store = useArticlesStore();
+    const subs = useSubscriptionsStore();
+    const page = { ...item(200, 0), feedId: null, origin: 'PAGE' as const, saveFolderIds: [50] };
+    apiMock.articles.mockResolvedValue({ items: [page], nextCursor: null });
+    await store.loadView({ kind: 'pages' }, { unreadOnly: true, sort: 'newest' });
+    expect(apiMock.articles).toHaveBeenLastCalledWith(expect.objectContaining({ origin: 'PAGE' }));
+
+    store.markRead(200);
+    expect(subs.pagesUnread).toBe(1);
+    expect(subs.totalUnread).toBe(5);
+    await store.markUnread(200);
+    expect(subs.pagesUnread).toBe(2);
+
+    apiMock.refetchPage.mockResolvedValue({
+      ...page,
+      title: 'Neu geladen',
+      read: true,
+      content: '<p>Text</p>',
+      starredAt: null,
+    });
+    const refetched = await store.refetchPage(200);
+    expect(refetched.title).toBe('Neu geladen');
+    // Lokaler Lesestatus hat Vorrang
+    expect(store.find(200)?.read).toBe(false);
+
+    apiMock.deletePage.mockResolvedValue(undefined);
+    await store.deletePage(200);
+    expect(store.items).toHaveLength(0);
+    expect(subs.pagesUnread).toBe(1);
+    expect(subs.saveFolderById(50)?.articleCount).toBe(0);
   });
 
   it('setzt den Stern zurück, wenn das Backend ablehnt', async () => {
@@ -287,6 +347,7 @@ describe('Stores', () => {
     expect(subs.navOrder.map((e) => e.path)).toEqual([
       '/',
       '/starred',
+      '/pages',
       '/saved/50',
       '/folder/10',
       '/feed/1',

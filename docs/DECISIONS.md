@@ -276,6 +276,69 @@ Video. Die Dauer kommt aus `media:content duration`, sonst aus `itunes:duration`
 standardmäßig aus (FA-E.7.3). Die Regel-Bedingung „Lesezeit länger als n Minuten“ (FA-E.7.4) ist
 umgesetzt.
 
+## Seiten speichern (Abschnitt 10.4)
+
+**Ablauf.** `POST /api/pages` lädt die Seite mit denselben Limits wie ein Feed, liest Titel
+(`og:title`, `twitter:title`, `<title>`, erstes `h1`), Autor (`author`, `article:author`, Profil-Links
+werden verworfen), Datum (`article:published_time`, `datePublished`, sonst erstes `time[datetime]`) und
+Bild (`og:image`, sonst das erste Bild im Text) aus den Metadaten und zieht den Haupttext mit demselben
+Extraktor wie „Volltext laden“ heraus. Findet er keinen, dient `og:description` als Inhalt. Ohne Datum
+gilt der Zeitpunkt des Speicherns.
+
+**Titel aus dem Dialog.** Der Titel im Request ist ein Ersatz: Er gilt nur, wenn die Seite sich nicht
+laden lässt oder selbst keinen Titel hat. Das Bookmarklet füllt ihn mit `document.title`, sodass auch
+eine nicht ladbare Seite (z. B. hinter einer Anmeldung) einen sinnvollen Namen bekommt. Ohne Titel
+dient die Adresse als Titel. Eine nicht ladbare Seite wird mit `fetchFailed` gespeichert, die Antwort
+nennt den Grund; „Erneut laden“ ersetzt Titel, Inhalt, Bild und Datum und lässt Lesestatus, Stern und
+Speicherordner unverändert.
+
+**Dubletten und Löschen.** Dieselbe Adresse (nach Normalisierung) wird nur einmal gespeichert; ein
+zweites Speichern fügt nur die gewählten Speicherordner hinzu und antwortet mit `200` statt `201`. Weil
+gespeicherte Seiten nie unter die Aufbewahrung fallen, gibt es an ihnen zusätzlich „Seite löschen“
+(`DELETE /api/pages/{id}`), das sie endgültig und aus allen Speicherordnern entfernt.
+
+**Gespeicherte Seiten in Listen.** „Gespeicherte Seiten“ ist wie „Mit Stern“ eine Sammlung: Sie zeigt
+immer alle Seiten, neueste zuerst nach dem Zeitpunkt des Speicherns, unabhängig vom Filter „Ungelesen“.
+Die Seitenleiste zeigt die Zahl der ungelesenen Seiten. In „Alle Artikel“ und den Feed-Ordnern
+erscheinen Seiten nicht, in Speicherordnern und in der Suche schon. Regeln aus Abschnitt 10.2 laufen
+nur für Artikel aus Abos.
+
+**Bookmarklet und Feeds.** Das Bookmarklet öffnet `/save?url=…&title=…` in einem neuen Tab, sonst im
+selben. Die Feeds, die eine Seite anbietet, nennt die Antwort von „Seite speichern“; „Abonnieren“
+erscheint deshalb nach dem Speichern statt schon beim Öffnen des Dialogs. So wird die Seite nur einmal
+geladen.
+
+## Feed-Statistiken (Abschnitt 10.8)
+
+**Zählung.** `feed_daily_stat` zählt je Abo und Tag neue und geöffnete Artikel. Neue Artikel zählen
+am Tag ihrer Veröffentlichung (höchstens heute), nicht am Tag des Abrufs: So stimmt „Artikel pro Woche“
+auch gleich nach dem Abonnieren, wenn der Feed seine letzten Einträge mitliefert. Die Migration
+`V5__pages_stats` füllt die Zähler einmal aus den vorhandenen Artikeln. Tage gelten in der Zeitzone des
+Servers. Zähler älter als 400 Tage löscht der Aufbewahrungslauf; beim Abbestellen verschwinden sie mit
+dem Abo.
+
+**Geöffnet.** Als geöffnet gilt ein Artikel, der aufgeklappt (in beiden Ansichten, auch über die
+Tastatur) oder im Original geöffnet wurde. Jeder Artikel zählt nur einmal (`article.opened_at`), am Tag
+des Öffnens. Das Frontend meldet die IDs gebündelt wie den Lesestatus an `POST /api/articles/opened`,
+beim Verlassen der Seite per `sendBeacon`. „Geöffnet“ ist die Summe der geöffneten durch die Summe der
+neuen Artikel der letzten 30 Tage, höchstens 100 %; ohne neue Artikel bleibt die Spalte leer.
+
+**Spalten und Status.** „Artikel pro Woche“ ist die Summe der letzten 28 Tage geteilt durch 4.
+„Letzter Artikel“ ist das neueste Veröffentlichungsdatum unter den gespeicherten Artikeln; die
+Aufbewahrung behält die neuesten 200 je Abo, daher bleibt es erhalten. „Inaktiv“ heißt: dieser
+Artikel (oder, ohne Artikel, das Abonnieren) liegt mehr als 90 Tage zurück. „Fehlerhaft“ hat Vorrang
+und gilt ab dem ersten fehlgeschlagenen Abruf in Folge (`feed.error_since`, für schon fehlerhafte Abos
+aus der Zeit vor dieser Version geschätzt als letzter Erfolg). Pausierte Abos zeigen ein Symbol, haben
+aber keinen eigenen Status. Sind beide Filter an, zeigt die Tabelle inaktive und fehlerhafte Abos.
+
+**Abbestellen.** Mehrere Abos werden nacheinander über `DELETE /api/feeds/{id}` abbestellt, wie aus
+der Seitenleiste; ein eigener Sammel-Endpunkt war nicht nötig. Bricht es ab, nennt die Meldung, wie
+viele schon abbestellt sind.
+
+**Diagramm.** Statt Chart.js zeichnet eine kleine eigene SVG-Komponente die Balken: Für ein
+Säulendiagramm mit einer Reihe lohnt keine weitere Abhängigkeit. Es zeigt 30 Tage über alle Abos oder
+einen Feed-Ordner, mit Tooltip je Tag und einer Tabelle für Screenreader.
+
 ## Startzeit
 
 Gemessen auf dem Entwicklungsrechner (Windows 11, Java 21): `java -jar target/rss-reader.jar` startet

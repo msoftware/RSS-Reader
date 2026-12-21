@@ -177,7 +177,14 @@ public class WebFeedParser {
         if (e == null) {
             return null;
         }
-        String value = e.hasAttr("datetime") ? e.attr("datetime") : e.text();
+        return parseDate(e.hasAttr("datetime") ? e.attr("datetime") : e.text(), format, zone);
+    }
+
+    /**
+     * Datum in einem vorgegebenen Format (deutsch, dann englisch), sonst ISO 8601, RFC 1123 oder
+     * {@code d.M.yyyy [H:mm]}. Angaben ohne Zeitzone gelten in {@code zone}.
+     */
+    static Instant parseDate(String value, String format, ZoneId zone) {
         if (value == null || value.isBlank()) {
             return null;
         }

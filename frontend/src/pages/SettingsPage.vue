@@ -131,6 +131,35 @@
 
       <NotificationSettingsCard />
 
+      <q-card flat bordered class="q-mb-md">
+        <q-card-section>
+          <div class="text-subtitle1 text-weight-medium">Bookmarklet „Seite speichern“</div>
+          <div class="text-caption text-grey-8 q-mb-sm">
+            Ziehe den Link in die Lesezeichenleiste deines Browsers. Ein Klick darauf öffnet die
+            gerade angezeigte Seite hier im Speicherdialog. Bietet sie einen Feed an, kannst du ihn
+            dort auch abonnieren.
+          </div>
+          <div class="row items-center q-gutter-sm">
+            <a
+              :href="bookmarklet"
+              class="bookmarklet"
+              draggable="true"
+              data-test="bookmarklet"
+              @click.prevent="bookmarkletHint"
+              ><q-icon name="bookmark_add" class="q-mr-xs" />Im RSS Reader speichern</a
+            >
+            <q-btn
+              flat
+              dense
+              no-caps
+              icon="content_copy"
+              label="Code kopieren"
+              @click="copyBookmarklet"
+            />
+          </div>
+        </q-card-section>
+      </q-card>
+
       <q-card flat bordered>
         <q-card-section>
           <div class="text-subtitle1 text-weight-medium q-mb-sm">Abos</div>
@@ -161,7 +190,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { useQuasar } from 'quasar';
+import { copyToClipboard, useQuasar } from 'quasar';
 import { useRouter } from 'vue-router';
 import { api } from '@/api/api';
 import type { Settings } from '@/api/types';
@@ -174,6 +203,35 @@ const $q = useQuasar();
 const router = useRouter();
 const settings = useSettingsStore();
 const subscriptions = useSubscriptionsStore();
+
+/**
+ * FA-E.4.5: öffnet /save mit Adresse und Titel der aktuellen Seite in einem neuen Tab. Blockiert
+ * der Browser das, wird im selben Tab gewechselt.
+ */
+const bookmarklet =
+  'javascript:(function(){var u=' +
+  JSON.stringify(`${window.location.origin}/save?url=`) +
+  "+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title);" +
+  "window.open(u,'_blank')||(location.href=u);})();";
+
+function bookmarkletHint() {
+  $q.notify({
+    message: 'Ziehe den Link in die Lesezeichenleiste, statt ihn hier anzuklicken.',
+    timeout: 2500,
+  });
+}
+
+async function copyBookmarklet() {
+  try {
+    await copyToClipboard(bookmarklet);
+    $q.notify({
+      type: 'positive',
+      message: 'Kopiert. Lege ein Lesezeichen an und füge den Code als Adresse ein.',
+    });
+  } catch {
+    $q.notify({ type: 'negative', message: 'Kopieren hat nicht geklappt.' });
+  }
+}
 
 const refreshInterval = ref(settings.settings.refreshIntervalMinutes);
 const retentionDays = ref(settings.settings.retentionDays);
@@ -220,3 +278,16 @@ function back() {
   }
 }
 </script>
+
+<style scoped>
+.bookmarklet {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border: 1px dashed var(--q-primary);
+  border-radius: 16px;
+  color: var(--q-primary);
+  text-decoration: none;
+  cursor: grab;
+}
+</style>

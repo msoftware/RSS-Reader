@@ -10,7 +10,7 @@
             rel="noopener noreferrer"
             class="text-h6 article-title text-primary"
             style="text-decoration: none; line-height: 1.3"
-            @click="articles.markRead(article.id)"
+            @click="articles.openedOriginal(article.id)"
           >
             <span v-if="article.titleHighlight" v-html="article.titleHighlight"></span>
             <span v-else>{{ article.title || '(ohne Titel)' }}</span>

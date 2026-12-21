@@ -20,6 +20,19 @@
         <span class="text-caption text-grey-8">{{ subscriptions.starredCount || '' }}</span>
       </q-item-section>
     </q-item>
+    <q-item clickable :to="{ name: 'pages' }" active-class="nav-active" data-test="nav-pages">
+      <q-item-section avatar><q-icon name="web" /></q-item-section>
+      <q-item-section :class="{ 'nav-unread': subscriptions.pagesUnread > 0 }"
+        >Gespeicherte Seiten</q-item-section
+      >
+      <q-item-section side>
+        <q-badge
+          v-if="subscriptions.pagesUnread"
+          color="primary"
+          :label="subscriptions.pagesUnread"
+        />
+      </q-item-section>
+    </q-item>
 
     <q-item-label header class="row items-center q-pr-sm">
       <span class="col">Speicherordner</span>

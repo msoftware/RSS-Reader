@@ -35,7 +35,29 @@
         label="Aus Ordner entfernen"
         @click.stop="actions.removeFromCurrentFolder(article.id)"
       />
+      <template v-if="article.origin === 'PAGE'">
+        <q-btn
+          flat
+          dense
+          no-caps
+          icon="refresh"
+          label="Erneut laden"
+          :loading="refetching"
+          data-test="page-refetch"
+          @click.stop="refetch"
+        />
+        <q-btn
+          flat
+          dense
+          no-caps
+          icon="delete"
+          label="Seite löschen"
+          data-test="page-delete"
+          @click.stop="removePage"
+        />
+      </template>
       <q-btn
+        v-else
         flat
         dense
         no-caps
@@ -54,9 +76,19 @@
         :href="article.link"
         target="_blank"
         rel="noopener noreferrer"
-        @click.stop
+        @click.stop="articles.openedOriginal(article.id)"
       />
     </div>
+    <q-banner
+      v-if="article.fetchFailed"
+      dense
+      rounded
+      class="bg-orange-1 text-orange-10 q-mb-sm"
+      data-test="page-fetch-failed"
+    >
+      <template #avatar><q-icon name="warning" color="orange-9" /></template>
+      Die Seite ließ sich beim Speichern nicht laden. „Erneut laden“ versucht es noch einmal.
+    </q-banner>
     <div v-if="detail === undefined" class="q-py-sm">
       <q-skeleton type="text" width="90%" />
       <q-skeleton type="text" width="80%" />
@@ -69,7 +101,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { useQuasar } from 'quasar';
 import type { ArticleListItem } from '@/api/types';
 import { useArticlesStore } from '@/stores/articles';
 import { useArticleActions } from '@/composables/useArticleActions';
@@ -79,4 +112,33 @@ const articles = useArticlesStore();
 const actions = useArticleActions();
 
 const detail = computed(() => articles.details[props.article.id]);
+const $q = useQuasar();
+const refetching = ref(false);
+
+/** FA-E.4.4: gespeicherte Seite erneut laden */
+async function refetch() {
+  refetching.value = true;
+  try {
+    await articles.refetchPage(props.article.id);
+    $q.notify({ type: 'positive', message: 'Seite neu geladen', timeout: 1500 });
+  } catch (error) {
+    $q.notify({ type: 'negative', message: (error as Error).message });
+  } finally {
+    refetching.value = false;
+  }
+}
+
+function removePage() {
+  $q.dialog({
+    title: 'Seite löschen?',
+    message: `„${props.article.title ?? props.article.link ?? ''}“ wird auch aus allen Speicherordnern entfernt.`,
+    cancel: { label: 'Abbrechen', flat: true, noCaps: true },
+    ok: { label: 'Löschen', color: 'negative', unelevated: true, noCaps: true },
+  }).onOk(() => {
+    articles.deletePage(props.article.id).then(
+      () => $q.notify({ type: 'positive', message: 'Seite gelöscht', timeout: 1500 }),
+      (error: unknown) => $q.notify({ type: 'negative', message: (error as Error).message }),
+    );
+  });
+}
 </script>
