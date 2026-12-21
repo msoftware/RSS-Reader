@@ -12,6 +12,8 @@ dieselbe Meldung aus mehreren Abos, suchen nach Bedeutung, schreiben einen Diges
 „Wichtig für dich“, beantworten Fragen aus den gemerkten Artikeln, prüfen Regeln in normaler Sprache und
 übersetzen. Vorlesen läuft im Browser.
 
+Wie man den Reader im Alltag benutzt, erklärt die ausführliche [Anleitung](docs/ANLEITUNG.md).
+
 Backend: Spring Boot 4.2, Hibernate ORM 7, H2 (Datei), Flyway, ROME, jsoup, Hibernate Search mit Lucene.
 Frontend: Vue 3, Quasar 2, Pinia, Vue Router, Axios. Beides wird zu einem JAR gebaut.
 
