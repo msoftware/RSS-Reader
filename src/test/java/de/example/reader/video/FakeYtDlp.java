@@ -22,13 +22,27 @@ public final class FakeYtDlp {
         String url = list.getLast();
         String id = url.substring(url.indexOf("v=") + 2);
         String base = template.replace("%(id)s", id).replace(".%(ext)s", "");
+        boolean original = list.get(list.indexOf("--sub-langs") + 1).equals(".*-orig");
         switch (id) {
             case "withsubs000" -> {
-                write(base + ".de.vtt", "Übersetzt");
-                write(base + ".en.vtt", "Manuell");
-                write(base + ".en-orig.vtt", "Original " + String.join(" ", list.subList(0, list.indexOf("-o"))));
+                if (original) {
+                    write(base + ".en-orig.vtt", "Original " + String.join(" ", list.subList(0, list.indexOf("-o"))));
+                } else {
+                    write(base + ".de.vtt", "Übersetzt");
+                }
             }
-            case "manualonly0" -> write(base + ".en.vtt", "Manuell");
+            case "manualonly0" -> {
+                if (!original) {
+                    write(base + ".en.vtt", "Manuell");
+                    write(base + ".de.vtt", "Deutsch " + list.get(list.indexOf("--sub-langs") + 1));
+                }
+            }
+            case "partial0000" -> {
+                // Eine Spur geschrieben, die nächste mit 429 gescheitert
+                write(base + ".en-orig.vtt", "Teilweise");
+                System.out.println("ERROR: Unable to download video subtitles for 'de': HTTP Error 429");
+                System.exit(1);
+            }
             case "nosubs00000" -> {
                 // keine Untertitel, Exit-Code 0
             }

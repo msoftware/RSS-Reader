@@ -486,7 +486,9 @@ und vom Endpunkt; ohne Web Speech API fehlt der Knopf.
 Playlist-Adressen direkt umgerechnet; bei einem Video lädt die App die Seite und nimmt die Kanal-ID daraus;
 `/@name`-Seiten verweisen per `<link rel="alternate">` auf den Feed und laufen über die normale
 Feed-Erkennung. „Shorts weglassen“ ersetzt den Kanal-Feed durch die Playlist `UULF…` (statt `UC…`).
-Sie ist nicht dokumentiert und kann wegfallen; dann bleibt nur der Kanal-Feed mit Shorts. YouTube-Feeds
+Sie ist nicht dokumentiert und kann wegfallen; dann bleibt nur der Kanal-Feed mit Shorts. Ihr Feed heißt
+nur „Videos“ und verweist auf sich selbst; bei diesen Kanal-Playlists (`yt:playlist:UU…`) nimmt der Parser
+deshalb den Autor als Titel und dessen Adresse als Website. YouTube-Feeds
 haben weder `content` noch `summary`: Der Parser nimmt dann `media:description` als Inhalt.
 
 **Transkripte mit yt-dlp.** Für fremde Videos gibt es keine offizielle Schnittstelle für Untertitel (die
@@ -494,12 +496,16 @@ Captions-API der YouTube Data API verlangt OAuth des Kanalinhabers), und die Unt
 Videoseite liefern ohne weitere Tokens leere Antworten. Die App ruft deshalb das separat installierte
 Programm [yt-dlp](https://github.com/yt-dlp/yt-dlp) auf, das YouTubes Änderungen laufend nachzieht,
 statt das selbst nachzubauen. yt-dlp lädt mit `--skip-download --write-subs --write-auto-subs` nur
-Untertitel im WebVTT-Format in ein temporäres Verzeichnis. Bevorzugt wird `*-orig`, die automatische Spur
-in der gesprochenen Sprache, danach `reader.video.sub-langs` in dieser Reihenfolge; maschinelle
-Übersetzungen der Untertitel werden so nur genommen, wenn es nichts anderes gibt. Die Video-ID wird vor
+Untertitel im WebVTT-Format in ein temporäres Verzeichnis. Der erste Aufruf fordert nur `.*-orig` an, die
+automatische Spur in der gesprochenen Sprache; nur ohne sie folgt ein zweiter mit `reader.video.sub-langs`
+(Standard `de,en`, in dieser Reihenfolge bevorzugt). Im Test mit echten Videos (Dezember 2026) antwortete
+YouTube schon auf die zweite Sprache eines Aufrufs mit 429 (Too Many Requests); bei einem englischen Video
+wäre „de“ ohnehin nur eine maschinelle Übersetzung. Endet yt-dlp mit Fehler, hat aber Untertitel
+geschrieben, werden diese verwendet. Die Video-ID wird vor
 dem Aufruf geprüft (11 Zeichen `[A-Za-z0-9_-]`) und steht hinter `--`; der Aufruf läuft mit
-`--ignore-config` und Zeitlimit (2 Minuten). Aus dem WebVTT werden Zeitangaben, Tags und die
-Wiederholungen automatischer Untertitel (jede Zeile erscheint dort zwei- bis dreimal) entfernt.
+`--ignore-config` und Zeitlimit (2 Minuten). Aus dem WebVTT werden Zeitangaben, Tags, Geräuschmarken wie
+`[Musik]` und die Wiederholungen automatischer Untertitel (jede Zeile erscheint dort zwei- bis dreimal)
+entfernt.
 
 **Hintergrundjob.** Mit dem Schalter „Neue YouTube-Videos aus dem Transkript zusammenfassen“ läuft alle
 2 Minuten ein Durchlauf: höchstens 3 neue Videos (Artikel mit YouTube-Link, höchstens 3 Tage alt, nicht

@@ -26,8 +26,8 @@ reader:
   video:
     # Programm und feste Argumente, z. B. [C:/Tools/yt-dlp.exe] oder [python, -m, yt_dlp]
     yt-dlp-command: [yt-dlp]
-    # Untertitel-Sprachen; .*-orig ist die automatische Spur in der gesprochenen Sprache
-    sub-langs: ".*-orig,de,en"
+    # Erst wird die automatische Spur in der gesprochenen Sprache (*-orig) geholt, nur ohne sie diese Sprachen
+    sub-langs: "de,en"
     timeout: 2m
     max-age: 3d
     batch-size: 3

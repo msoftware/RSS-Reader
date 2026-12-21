@@ -137,4 +137,18 @@ class FeedParserTest {
         assertThat(parse("rss20.xml", null, "https://blog.example.org/feed").entries())
                 .extracting(ParsedEntry::videoDurationSeconds).containsOnlyNulls();
     }
+
+    @Test
+    void youTubeChannelPlaylistUsesChannelNameAndPageAndMediaDescription() throws Exception {
+        ParsedFeed feed = parse("youtube-uulf.xml", "application/atom+xml",
+                "https://www.youtube.com/feeds/videos.xml?playlist_id=UULFsXVk37bltHxD1rDPwtNM8Q");
+        assertThat(feed.title()).isEqualTo("Kurzgesagt – In a Nutshell");
+        assertThat(feed.siteUrl()).isEqualTo("https://www.youtube.com/channel/UCsXVk37bltHxD1rDPwtNM8Q");
+        ParsedEntry entry = feed.entries().getFirst();
+        assertThat(entry.link()).isEqualTo("https://www.youtube.com/watch?v=h_eoe--f5Jk");
+        assertThat(entry.content()).contains("Sources &amp; further reading").contains("<br>")
+                .contains("worst diseases");
+        assertThat(entry.imageUrl()).isEqualTo("https://i1.ytimg.com/vi/h_eoe--f5Jk/hqdefault.jpg");
+        assertThat(entry.videoDurationSeconds()).isZero();
+    }
 }

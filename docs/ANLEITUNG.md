@@ -715,7 +715,8 @@ lässt es von deinem Chat-Modell zusammenfassen.
 - macOS: `brew install yt-dlp`
 - Linux und andere: `pip install yt-dlp` oder das Paket deiner Distribution
 
-Starte den Reader danach neu, damit er das Programm findet. Liegt yt-dlp nicht im Suchpfad, gib den
+winget installiert dabei auch FFmpeg und Deno mit, die yt-dlp für andere Aufgaben braucht. Öffne danach
+ein neues Terminal und starte den Reader darin neu, damit er das Programm im Suchpfad findet. Liegt yt-dlp nicht im Suchpfad, gib den
 Pfad beim Start an, z. B. `--reader.video.yt-dlp-command=C:/Tools/yt-dlp.exe`. Der Reader lädt damit
 nur die Untertitel, nie das Video selbst. Aktualisiere yt-dlp ab und zu (`yt-dlp -U` oder über den
 Paketmanager), denn YouTube ändert seine Seiten regelmäßig.

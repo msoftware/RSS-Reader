@@ -78,7 +78,7 @@ java -jar target/rss-reader.jar --reader.data-dir=/var/lib/rss-reader
 | `reader.notifications.hourly-limit` | `10` | Höchstens so viele Benachrichtigungen je Regel und Stunde |
 | `reader.notifications.zone` | Systemzeitzone | Zeitzone für die Ruhezeit |
 | `reader.video.yt-dlp-command` | `yt-dlp` | Aufruf von yt-dlp für YouTube-Transkripte, z. B. `C:/Tools/yt-dlp.exe` |
-| `reader.video.sub-langs` | `.*-orig,de,en` | Untertitel-Sprachen; `.*-orig` ist die Spur in der gesprochenen Sprache |
+| `reader.video.sub-langs` | `de,en` | Untertitel-Sprachen, falls ein Video keine automatische Spur in der gesprochenen Sprache hat |
 | `READER_SECRET` (Umgebung) | leer | Schlüssel für gespeicherte Zugangsdaten statt `data/secret.key` |
 
 Abrufintervall, Aufbewahrungsdauer, Ansicht, Sortierung und dunkles Farbschema stellt man in der

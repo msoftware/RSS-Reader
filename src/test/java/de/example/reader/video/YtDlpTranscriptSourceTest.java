@@ -22,10 +22,15 @@ class YtDlpTranscriptSourceTest {
         TranscriptSource.Transcript t = source.fetch("withsubs000").orElseThrow();
         assertThat(t.language()).isEqualTo("en-orig");
         assertThat(t.text()).startsWith("Original ").contains("--skip-download", "--write-auto-subs",
-                "--sub-langs .*-orig,de,en", "--sub-format vtt");
+                "--sub-langs .*-orig", "--sub-format vtt", "--ignore-config");
 
-        assertThat(source.fetch("manualonly0")).get().extracting(TranscriptSource.Transcript::language)
-                .isEqualTo("en");
+        // Ohne Originalspur: zweiter Aufruf mit den eingestellten Sprachen, in deren Reihenfolge
+        TranscriptSource.Transcript manual = source.fetch("manualonly0").orElseThrow();
+        assertThat(manual.language()).isEqualTo("de");
+        assertThat(manual.text()).isEqualTo("Deutsch de,en");
+        // Scheitert eine weitere Spur (429), zählt die schon geschriebene
+        assertThat(source.fetch("partial0000")).get().extracting(TranscriptSource.Transcript::text)
+                .isEqualTo("Teilweise");
         assertThat(source.fetch("nosubs00000")).isEmpty();
         assertThat(source.unavailableReason()).isNull();
     }

@@ -23,8 +23,8 @@ import java.util.stream.Stream;
 
 /**
  * Holt Untertitel mit yt-dlp (https://github.com/yt-dlp/yt-dlp), das separat installiert sein muss. Es lädt nur die
- * Untertitel, nicht das Video. Bevorzugt wird die Spur in der gesprochenen Sprache ({@code *-orig}), sonst die
- * Sprachen in der Reihenfolge von {@code reader.video.sub-langs}.
+ * Untertitel, nicht das Video. Zuerst wird nur die Spur in der gesprochenen Sprache ({@code *-orig}) angefordert,
+ * nur ohne sie die Sprachen aus {@code reader.video.sub-langs}, in dieser Reihenfolge bevorzugt.
  */
 @Component
 public class YtDlpTranscriptSource implements TranscriptSource {
@@ -33,6 +33,8 @@ public class YtDlpTranscriptSource implements TranscriptSource {
     private static final Pattern VIDEO_ID = Pattern.compile("[A-Za-z0-9_-]{11}");
     private static final Duration CHECK_TTL = Duration.ofMinutes(10);
     private static final int MAX_OUTPUT = 8_000;
+    /** Automatische Spur in der gesprochenen Sprache, z. B. {@code en-orig}. */
+    static final String ORIGINAL = ".*-orig";
 
     private record Check(String reason, Instant at) {
     }
@@ -51,29 +53,42 @@ public class YtDlpTranscriptSource implements TranscriptSource {
         if (videoId == null || !VIDEO_ID.matcher(videoId).matches()) {
             throw new TranscriptException("Ungültige Video-ID.");
         }
+        // Erst nur die Spur in der gesprochenen Sprache: Jede weitere Sprache ist ein eigener Abruf, und bei
+        // mehreren Abrufen hintereinander antwortet YouTube oft mit 429 (Too Many Requests)
+        Optional<Transcript> original = attempt(videoId, ORIGINAL);
+        return original.isPresent() ? original : attempt(videoId, properties.subLangs());
+    }
+
+    /** Ein Aufruf von yt-dlp für die angegebenen Sprachen. */
+    private Optional<Transcript> attempt(String videoId, String subLangs) throws TranscriptException {
         Path dir = null;
         try {
             dir = Files.createTempDirectory("rss-reader-subs");
             List<String> command = new ArrayList<>(properties.ytDlpCommand());
             command.addAll(List.of("--skip-download", "--write-subs", "--write-auto-subs",
-                    "--sub-langs", properties.subLangs(), "--sub-format", "vtt",
+                    "--sub-langs", subLangs, "--sub-format", "vtt",
                     "--no-playlist", "--no-progress", "--no-warnings", "--ignore-config",
                     "-o", dir.resolve("%(id)s.%(ext)s").toString(),
                     "--", "https://www.youtube.com/watch?v=" + videoId));
             Run run = run(command, properties.timeout());
-            if (run.exitCode() != 0) {
-                throw new TranscriptException("yt-dlp ist fehlgeschlagen: " + lastError(run.output()));
-            }
             List<Path> files;
             try (Stream<Path> listed = Files.list(dir)) {
                 files = listed.filter(p -> p.getFileName().toString().endsWith(".vtt")).toList();
             }
-            Optional<Path> best = files.stream().min(Comparator.comparingInt(this::rank));
-            if (best.isEmpty()) {
-                return Optional.empty();
+            if (run.exitCode() != 0) {
+                if (files.isEmpty()) {
+                    throw new TranscriptException("yt-dlp ist fehlgeschlagen: " + lastError(run.output()));
+                }
+                // Einzelne Sprachen können scheitern, die übrigen sind brauchbar
+                log.debug("yt-dlp für Video {} mit Fehler beendet: {}", videoId, lastError(run.output()));
             }
-            String text = VttText.toPlain(Files.readString(best.get(), StandardCharsets.UTF_8));
-            return text.isBlank() ? Optional.empty() : Optional.of(new Transcript(language(best.get()), text));
+            for (Path file : files.stream().sorted(Comparator.comparingInt(this::rank)).toList()) {
+                String text = VttText.toPlain(Files.readString(file, StandardCharsets.UTF_8));
+                if (!text.isBlank()) {
+                    return Optional.of(new Transcript(language(file), text));
+                }
+            }
+            return Optional.empty();
         } catch (IOException e) {
             throw new TranscriptException(notFound(e) ? notInstalled() : "yt-dlp konnte nicht ausgeführt werden: "
                     + e.getMessage());

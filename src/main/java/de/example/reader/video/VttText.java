@@ -4,9 +4,17 @@ import org.jsoup.parser.Parser;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
-/** Fließtext aus WebVTT-Untertiteln, ohne Zeitangaben, Tags und die Wiederholungen automatischer Untertitel. */
+/**
+ * Fließtext aus WebVTT-Untertiteln, ohne Zeitangaben, Tags, Geräuschmarken wie {@code [Musik]} und die
+ * Wiederholungen automatischer Untertitel.
+ */
 public final class VttText {
+
+    /** Geräuschmarken automatischer Untertitel, z. B. {@code [music]}, {@code [Applaus]}. */
+    private static final Pattern SOUND = Pattern.compile(
+            "\\[(?i:music|musik|applause|applaus|laughter|lachen|gelächter|cheering|jubel|noise|geräusch)\\]");
 
     private VttText() {
     }
@@ -48,6 +56,7 @@ public final class VttText {
             }
             kept.add(text);
         }
-        return String.join(" ", kept).replaceAll("\\s+", " ").strip();
+        String text = SOUND.matcher(String.join(" ", kept)).replaceAll("");
+        return text.replaceAll("\\s+", " ").replaceAll(" ([,.!?;:])(?=\\s|$)", "$1").strip();
     }
 }

@@ -40,4 +40,11 @@ class VttTextTest {
         assertThat(VttText.toPlain("")).isEmpty();
         assertThat(VttText.toPlain(null)).isEmpty();
     }
+
+    @Test
+    void removesSoundTagsOfAutomaticCaptions() {
+        String vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nIn the worst hit [music] places [Musik] ,\n"
+                + "[Applause] it is [Name] here\n";
+        assertThat(VttText.toPlain(vtt)).isEqualTo("In the worst hit places, it is [Name] here");
+    }
 }

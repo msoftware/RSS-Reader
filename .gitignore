@@ -20,3 +20,4 @@ frontend/playwright-report/
 .vscode/
 .DS_Store
 Thumbs.db
+.obsidian/

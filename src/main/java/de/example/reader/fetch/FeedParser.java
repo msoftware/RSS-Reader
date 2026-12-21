@@ -72,6 +72,11 @@ public class FeedParser {
                     .filter(u -> UrlUtils.isHttpUrl(u) && !u.equals(feedUrl))
                     .findFirst().orElseGet(() -> UrlUtils.origin(feedUrl));
         }
+        SyndPerson channel = youTubeChannel(feed);
+        if (channel != null && UrlUtils.isHttpUrl(channel.getUri())) {
+            // Kanal-Playlists verweisen nur auf sich selbst; die Website ist die Kanalseite
+            siteUrl = channel.getUri();
+        }
         String base = siteUrl != null ? siteUrl : feedUrl;
 
         List<ParsedEntry> entries = new ArrayList<>();
@@ -85,11 +90,34 @@ public class FeedParser {
             favicon = UrlUtils.resolve(base, image.getUrl());
         }
         return new ParsedFeed(
-                TextUtils.limit(plain(feed.getTitle()), 500),
+                TextUtils.limit(feedTitle(feed), 500),
                 TextUtils.limit(siteUrl, 2048),
                 TextUtils.limit(plain(feed.getDescription()), 2000),
                 TextUtils.limit(favicon, 2048),
                 entries);
+    }
+
+    /**
+     * Titel des Feeds. Die automatischen Playlists eines YouTube-Kanals ({@code UULF…} ohne Shorts) heißen nur
+     * „Videos“; dort ist der Kanalname als Autor angegeben.
+     */
+    private static String feedTitle(SyndFeed feed) {
+        SyndPerson channel = youTubeChannel(feed);
+        return channel != null ? channel.getName().strip() : plain(feed.getTitle());
+    }
+
+    /** Der Kanal als Autor einer automatischen Kanal-Playlist von YouTube ({@code yt:playlist:UU…}), sonst null. */
+    private static SyndPerson youTubeChannel(SyndFeed feed) {
+        String uri = feed.getUri();
+        if (uri == null || !uri.startsWith("yt:playlist:UU")) {
+            return null;
+        }
+        for (SyndPerson person : feed.getAuthors()) {
+            if (TextUtils.blankToNull(person.getName()) != null) {
+                return person;
+            }
+        }
+        return null;
     }
 
     private ParsedEntry parseEntry(SyndEntry entry, String feedBase, Instant fetchedAt) {
