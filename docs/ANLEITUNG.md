@@ -151,11 +151,23 @@ siehst:
 - einen Kanal, z. B. `https://www.youtube.com/@kurzgesagt` oder
   `https://www.youtube.com/channel/UCsXVk37bltHxD1rDPwtNM8Q`,
 - eine Playlist, z. B. `https://www.youtube.com/playlist?list=PL…`,
-- oder ein einzelnes Video – dann abonniert der Reader den Kanal, aus dem es stammt.
+- oder ein einzelnes Video, auch als Kurzlink `https://youtu.be/…` – dann abonniert der Reader den
+  Kanal, aus dem es stammt.
 
 Bei YouTube-Adressen erscheint die Option **„Shorts weglassen“**. Damit abonnierst du nur die normalen
-Videos des Kanals. YouTube dokumentiert diesen Feed nicht offiziell; sollte er eines Tages nicht mehr
-funktionieren, abonniere den Kanal ohne die Option.
+Videos des Kanals. Bei Kanälen, die viele Shorts veröffentlichen, lohnt sich das: Der Feed enthält nur
+15 Einträge, und ohne die Option verdrängen Shorts die langen Videos daraus. YouTube dokumentiert diesen
+Feed nicht offiziell; sollte er eines Tages nicht mehr funktionieren, abonniere den Kanal ohne die
+Option.
+
+Gut zu wissen:
+
+- Das Abo trägt den Namen des Kanals, auch mit „Shorts weglassen“.
+- Beim Abonnieren siehst du nur die 15 neuesten Videos, ältere holt der Reader nicht nach. Danach
+  sammelt er jedes neue Video, auch wenn es später aus dem Feed herausfällt.
+- Als Text zeigt der Reader die Videobeschreibung. Sie besteht bei vielen Kanälen vor allem aus Links,
+  Werbung für Sponsoren und Hashtags. Mit den Video-Zusammenfassungen steht stattdessen der Inhalt des
+  Videos in der Liste.
 
 Mit eingeschalteten KI-Funktionen kann der Reader neue Videos auch zusammenfassen, siehe
 [YouTube-Videos zusammenfassen](#youtube-videos-zusammenfassen).
@@ -706,39 +718,81 @@ die Sprache des Artikels, nimmt der Browser seine Standardstimme.
 
 Statt ein Video anzusehen, kannst du dir erst die Kernpunkte durchlesen. Der Reader holt dafür das
 Transkript des Videos (die Untertitel, bei den meisten Videos von YouTube automatisch erzeugt) und
-lässt es von deinem Chat-Modell zusammenfassen.
+lässt es von deinem Chat-Modell zusammenfassen. Die Zusammenfassung ist in deiner Ausgabesprache, auch
+bei englischen Videos.
 
-**Voraussetzung: yt-dlp.** Die Untertitel holt das kostenlose Programm
-[yt-dlp](https://github.com/yt-dlp/yt-dlp), das du einmal installierst:
+#### yt-dlp installieren
 
-- Windows: `winget install yt-dlp`
+Die Untertitel holt das kostenlose Programm [yt-dlp](https://github.com/yt-dlp/yt-dlp), das du einmal
+installierst:
+
+- Windows: `winget install yt-dlp.yt-dlp`
 - macOS: `brew install yt-dlp`
 - Linux und andere: `pip install yt-dlp` oder das Paket deiner Distribution
 
-winget installiert dabei auch FFmpeg und Deno mit, die yt-dlp für andere Aufgaben braucht. Öffne danach
-ein neues Terminal und starte den Reader darin neu, damit er das Programm im Suchpfad findet. Liegt yt-dlp nicht im Suchpfad, gib den
-Pfad beim Start an, z. B. `--reader.video.yt-dlp-command=C:/Tools/yt-dlp.exe`. Der Reader lädt damit
-nur die Untertitel, nie das Video selbst. Aktualisiere yt-dlp ab und zu (`yt-dlp -U` oder über den
-Paketmanager), denn YouTube ändert seine Seiten regelmäßig.
+Unter Windows installiert winget dabei auch FFmpeg und Deno mit. Das dauert eine Weile, weil FFmpeg
+groß ist; der Reader braucht beides nicht, yt-dlp aber für andere Aufgaben. winget ergänzt den
+Suchpfad, doch ein schon geöffnetes Terminal kennt ihn noch nicht. Öffne deshalb ein **neues
+Terminal**, prüfe mit `yt-dlp --version`, ob das Programm gefunden wird, und starte den Reader darin
+neu.
 
-**Einschalten:** In den KI-Einstellungen **„Neue YouTube-Videos aus dem Transkript zusammenfassen“**
-einschalten. Fehlt yt-dlp, steht der Grund direkt darunter.
+Findet das Terminal yt-dlp nicht, gib den Pfad beim Start an. Unter Windows liegt es nach der
+Installation mit winget unter
+`%LOCALAPPDATA%\Microsoft\WinGet\Packages\yt-dlp.yt-dlp_Microsoft.Winget.Source_8wekyb3d8bbwe\yt-dlp.exe`,
+also zum Beispiel:
 
-**So sieht es aus:**
+```
+java -jar target/rss-reader.jar --reader.video.yt-dlp-command=C:/Users/DEINNAME/AppData/Local/Microsoft/WinGet/Packages/yt-dlp.yt-dlp_Microsoft.Winget.Source_8wekyb3d8bbwe/yt-dlp.exe
+```
 
-- Neue Videos (bis drei Tage alt) fasst der Reader im Hintergrund zusammen, meist innerhalb weniger
-  Minuten nach dem Abruf. In der Liste steht dann statt der Videobeschreibung die Zusammenfassung mit
-  einem kleinen Video-Symbol davor.
+Der Reader lädt mit yt-dlp nur die Untertitel, nie das Video selbst.
+
+#### Einschalten
+
+In den KI-Einstellungen **„Neue YouTube-Videos aus dem Transkript zusammenfassen“** einschalten und
+speichern. Fehlt yt-dlp, steht der Grund direkt unter dem Schalter.
+
+#### So sieht es aus
+
+- Neue Videos fasst der Reader im Hintergrund zusammen, drei Videos alle zwei Minuten. Ein einzelnes
+  Video dauert etwa fünf bis zehn Sekunden plus die Antwortzeit des Modells. Abonnierst du einen
+  Kanal mit 15 Videos aus den letzten drei Tagen, ist er nach etwa zehn Minuten durch.
+- In der Liste steht statt der Videobeschreibung die Zusammenfassung, mit einem kleinen Video-Symbol
+  davor.
 - Klappst du das Video auf, steht oben die **„Video-Zusammenfassung“** mit den Kernpunkten.
   **„Transkript“** zeigt den vollständigen Text der Untertitel.
-- Für ältere Videos oder wenn es im Hintergrund nicht geklappt hat, gibt es am aufgeklappten Video den
-  Knopf **„Video zusammenfassen“**.
+- Im Hintergrund bearbeitet der Reader nur Videos, die **höchstens drei Tage alt** sind, und keine
+  ausgeblendeten. Ältere Videos – etwa bei einem Kanal, der nur alle paar Wochen etwas hochlädt –
+  fasst du mit dem Knopf **„Video zusammenfassen“** am aufgeklappten Video zusammen.
 
-**Wenn es nicht klappt:** Automatische Untertitel erzeugt YouTube oft erst einige Stunden nach dem
-Hochladen. Der Reader versucht es dann im Abstand von drei Stunden noch ein paar Mal. Manche Videos
-(Livestreams, Musik, Videos ohne Sprache) haben gar keine Untertitel; dort steht „Das Video hat (noch)
-keine Untertitel.“. Meldet yt-dlp einen Fehler, steht seine Meldung am Video; oft hilft dann ein Update
-von yt-dlp.
+#### Was du erwarten kannst
+
+- **Hörfehler:** Automatische Untertitel schreiben Namen und Fachbegriffe oft falsch, in einem
+  Nachrichtenvideo etwa „Bundesinmiss Dobrint“ statt „Bundesinnenminister Dobrindt“. Das Modell
+  gleicht vieles aus. Prüfe Namen und Zahlen aber im Video, bevor du dich darauf verlässt.
+- **Lange Videos:** Dem Modell gehen höchstens 30.000 Zeichen Transkript zu, das ist etwa eine halbe
+  Stunde gesprochener Text. Bei längeren Videos (Podcasts, Livestream-Aufzeichnungen) fasst der Reader
+  nur diesen Anfang zusammen. Das Transkript selbst speichert er vollständig.
+- **Sprache:** Der Reader nimmt die Untertitel in der Sprache, die im Video gesprochen wird. Gibt es
+  keine automatischen Untertitel, nimmt er von Hand erstellte, zuerst deutsche, dann englische.
+- **Kosten:** Ein Video von zehn Minuten hat etwa 1.500 bis 2.000 Wörter, also rund 2.000 bis 3.000
+  Tokens Eingabe. Jede Zusammenfassung ist ein Chat-Aufruf und zählt zum Tageslimit. Eine fertige
+  Zusammenfassung bleibt gespeichert, auch wenn du das Modell wechselst.
+
+#### Wenn es nicht klappt
+
+- **„Das Video hat (noch) keine Untertitel.“** Automatische Untertitel erzeugt YouTube oft erst
+  einige Stunden nach dem Hochladen. Der Reader versucht es im Abstand von drei Stunden noch dreimal.
+  Livestreams, Premieren vor dem Start, Musikvideos und Videos ohne Sprache haben oft gar keine
+  Untertitel.
+- **„Too Many Requests“ (HTTP 429):** YouTube bremst, wenn in kurzer Zeit viele Anfragen von deinem
+  Anschluss kommen. Der Reader holt deshalb pro Video nur eine Untertitelspur und versucht es nach
+  einem Fehler stündlich noch zweimal. Schalte die Funktion nicht direkt nach dem Abonnieren
+  Dutzender Kanäle ein, sondern lass den Reader die Videos nach und nach abarbeiten.
+- **Andere Meldungen von yt-dlp** (etwa „Video unavailable“, Altersbeschränkung, nur für
+  Kanalmitglieder): Solche Videos kann yt-dlp ohne Anmeldung nicht lesen; der Reader meldet sich bei
+  YouTube nicht an. Taucht dieselbe Meldung bei vielen Videos auf, ist yt-dlp meist veraltet:
+  `winget upgrade yt-dlp.yt-dlp`, `brew upgrade yt-dlp` oder `pip install -U yt-dlp`.
 
 ### Kosten und Datenschutz
 
@@ -844,6 +898,10 @@ dann für kurze Zeit unvollständig.
 Mit den Startskripten wird nach einem neuen Build das Startabbild einmalig neu angelegt; der erste
 Start dauert dann wieder etwa eine Minute.
 
+Nutzt du die YouTube-Zusammenfassungen, aktualisiere auch **yt-dlp** alle paar Wochen
+(`winget upgrade yt-dlp.yt-dlp`, `brew upgrade yt-dlp` oder `pip install -U yt-dlp`). YouTube ändert
+seine Seiten regelmäßig, und neue Versionen von yt-dlp ziehen diese Änderungen nach.
+
 ---
 
 ## 16. Häufige Fragen und Probleme
@@ -894,6 +952,17 @@ wirksam; danach berechnet der Reader die Vektoren im Hintergrund neu.
 Es sind noch nicht genug Signale gesammelt, oder es wurde noch nicht trainiert. Der Grund steht unter
 der ausgegrauten Option. Lies eine Weile in der **kompakten** Ansicht (dort zählen Aufklappen und
 Überscrollen) und klicke danach in den KI-Einstellungen auf **„Jetzt trainieren“**.
+
+**YouTube-Videos werden nicht zusammengefasst.**
+Steht unter dem Schalter in den KI-Einstellungen „yt-dlp wurde nicht gefunden“, findet der Reader das
+Programm nicht: Starte ihn aus einem neuen Terminal oder gib den Pfad mit
+`--reader.video.yt-dlp-command=…` an (siehe [YouTube-Videos zusammenfassen](#youtube-videos-zusammenfassen)).
+Sonst prüfe, ob das Video älter als drei Tage ist; dann gibt es nur den Knopf **„Video
+zusammenfassen“**. Steht am Video eine Fehlermeldung, hilft oft ein Update von yt-dlp.
+
+**Ein YouTube-Abo zeigt keine älteren Videos.**
+YouTube liefert im Feed nur die 15 neuesten Videos. Ältere Videos eines Kanals kann kein Feed-Reader
+nachladen.
 
 **Kann ich den Reader vom Handy oder einem anderen Rechner aus nutzen?**
 Nicht direkt: Der Reader hat keine Anmeldung und lauscht deshalb nur auf diesem Rechner. Wer
