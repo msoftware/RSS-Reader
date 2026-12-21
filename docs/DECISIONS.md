@@ -219,6 +219,63 @@ Zeichen (a–z, 0–9) vor, erzeugt mit `crypto.getRandomValues`.
 **Log.** Jede Benachrichtigung landet in `notification_log` (gesendet, fehlgeschlagen, gedrosselt,
 Ruhezeit, in Sammelnachricht). Die tägliche Bereinigung löscht Einträge, die älter als 30 Tage sind.
 
+## Feed-Werkzeuge (Abschnitte 10.5 bis 10.7)
+
+**Reihenfolge der Verarbeitung.** Jeder neue oder geänderte Artikel läuft so durch: Volltext statt
+Feed-Inhalt (falls eingeschaltet und geladen), Entfernen-Selektoren aus „Inhalt“, Umschreib-Regeln in
+ihrer Reihenfolge, dann erneut die HTML-Bereinigung aus FA-2.6. Erst danach greifen die Regeln aus
+Abschnitt 10.2, damit sie den Text sehen, den auch der Nutzer sieht. Zusammenfassung und Lesezeit
+entstehen aus dem Ergebnis.
+
+**Feed-Fassung bleibt erhalten.** Weicht das Ergebnis vom Feed ab, merkt sich der Artikel Titel und
+Inhalt aus dem Feed (`original_title`, `feed_content`, sonst `null`). Nur so kann „Auf vorhandene
+anwenden“ geänderte Einstellungen sauber anwenden und eine gelöschte Regel wieder rückgängig machen.
+Ob sich ein Eintrag beim nächsten Abruf geändert hat, wird an dieser Feed-Fassung gemessen, nicht am
+bearbeiteten Text.
+
+**Volltext laden (FA-K.1).** Der Extraktor ist eine eigene, schlanke Readability-Heuristik auf jsoup:
+Erst `[itemprop=articleBody]`, ein einzelnes `article`, `main` oder `[role=main]`; sonst bewerten
+Absätze ihre Eltern nach Textlänge und Kommas, Klassen wie `comment` oder `sidebar` ziehen ab, viele
+Links mindern die Bewertung. Unter 200 Zeichen Text gilt die Erkennung als gescheitert, dann bleibt der
+Feed-Inhalt. Der Selektor für den Haupttext ersetzt die Erkennung. Beim Abruf lädt die App höchstens
+30 Seiten (nur neue Artikel, 4 parallel), „Auf vorhandene anwenden“ lädt die neuesten 100 neu; der
+geladene Text liegt in `article.full_text` und wird für ältere Artikel wiederverwendet. Die Vorschau
+lädt die Seite des neuesten Artikels immer live.
+
+**Einstellungen je Feed.** `PUT /api/feeds/{id}/settings` ersetzt alle Einstellungen auf einmal.
+Pausierte Abos überspringt der Zeitplan und „Alle aktualisieren“; „Abrufen“ im Kontextmenü wirkt
+trotzdem. Das eigene Intervall ersetzt das globale, der Backoff aus FA-2.4 verdoppelt es weiterhin.
+Selektoren werden beim Speichern mit jsoup geprüft, Muster mit RE2/J; höchstens 20 Entfernen-Selektoren
+und 20 Umschreib-Regeln. Der User-Agent gilt für Feed und Volltext und darf nur ASCII enthalten.
+„Auf vorhandene anwenden“ im Dialog speichert vorher, damit Vorschau, Speichern und Anwenden dieselben
+Werte nutzen.
+
+**Web-Feeds.** CSS-Selektoren statt XPath, weil jsoup sie direkt kann. Trifft der Link-Selektor ein
+Element ohne `href`, gilt der erste Link darin; beim Bild ebenso mit `src`. Das Datum kommt aus
+`datetime`, sonst aus dem Text; mit Datumsformat wird erst Deutsch, dann Englisch versucht, ohne Format
+ISO-8601, RFC 1123 und `1.12.2026`. Daten ohne Zeitzone gelten in der Zeitzone des Systems. Höchstens
+200 Einträge je Seite. Die Seiten-URL ist die Feed-Adresse; sie darf nur einmal abonniert sein, auch
+für die Vorschau. Inhalt eines Eintrags ist die Zusammenfassung mit dem Bild darüber. Ändert sich der
+Selektor, wird ETag und Last-Modified verworfen, damit der nächste Abruf die Seite neu liest.
+JSON-Quellen (FA-E.5.5, Kann) sind nicht umgesetzt.
+
+Bekannte Grenze: Ein Eintrag ohne Datum gilt ab dem ersten Abruf als veröffentlicht. Steht er nach der
+Aufbewahrungsdauer noch auf der Seite und hat die Aufbewahrung ihn gelöscht, legt der nächste Abruf ihn
+erneut als ungelesen an.
+
+**OPML.** Web-Feeds bekommen Attribute im Namensraum `urn:x-rss-reader:opml:1` mit dem Präfix
+`reader` (`reader:type="web"`, `reader:itemSelector` usw.). Den Namensraum deklariert der Export nur,
+wenn es Web-Feeds gibt. Ungültige Selektoren in einer importierten Datei landen in der Fehlerliste des
+Berichts. Die übrigen Einstellungen je Feed (Umschreib-Regeln usw.) exportiert die App nicht.
+
+**Lesezeit.** Wörter im Klartext durch 200, aufgerundet, mindestens 1; Artikel ohne Text haben keine.
+Für Artikel von vor dieser Version rechnet die Migration `V4__reading_time` (Java) die Lesezeit einmal
+nach. Als Video gilt ein YouTube-Link, ein Enclosure `video/*` oder `media:content` mit Medium oder Typ
+Video. Die Dauer kommt aus `media:content duration`, sonst aus `itunes:duration`; ein reiner Podcast
+(Audio) zählt nicht als Video. Die Anzeige der Laufzeit ist in den Einstellungen abschaltbar und
+standardmäßig aus (FA-E.7.3). Die Regel-Bedingung „Lesezeit länger als n Minuten“ (FA-E.7.4) ist
+umgesetzt.
+
 ## Startzeit
 
 Gemessen auf dem Entwicklungsrechner (Windows 11, Java 21): `java -jar target/rss-reader.jar` startet

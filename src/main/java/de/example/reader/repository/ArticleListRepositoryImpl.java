@@ -21,7 +21,8 @@ class ArticleListRepositoryImpl implements ArticleListRepository {
         StringBuilder jpql = new StringBuilder("""
                 select new de.example.reader.repository.ArticleRow(a.id, f.id,
                 coalesce(f.customTitle, f.title, a.feedTitleSnapshot, f.feedUrl),
-                a.title, a.link, a.author, a.summary, a.imageUrl, a.publishedAt, a.read, a.starred, a.hidden, """)
+                a.title, a.link, a.author, a.summary, a.imageUrl, a.publishedAt, a.read, a.starred, a.hidden,
+                a.readingTimeMinutes, a.videoDurationSeconds, """)
                 .append(sortExpr)
                 .append(") from Article a left join a.feed f");
         Map<String, Object> params = new HashMap<>();

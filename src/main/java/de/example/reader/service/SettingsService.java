@@ -20,6 +20,8 @@ public class SettingsService {
     static final String REFRESH_INTERVAL = "refreshIntervalMinutes";
     static final String RETENTION_DAYS = "retentionDays";
     static final String DARK_MODE = "darkMode";
+    /** Laufzeit statt Lesezeit bei Videos (FA-E.7.3). */
+    static final String SHOW_VIDEO_DURATION = "showVideoDuration";
 
     private final SettingRepository repository;
 
@@ -39,7 +41,8 @@ public class SettingsService {
                 oneOf(values.get(SORT_ORDER), Set.of("newest", "oldest"), d.sortOrder()),
                 integer(values.get(REFRESH_INTERVAL), d.refreshIntervalMinutes()),
                 integer(values.get(RETENTION_DAYS), d.retentionDays()),
-                bool(values.get(DARK_MODE), d.darkMode()));
+                bool(values.get(DARK_MODE), d.darkMode()),
+                bool(values.get(SHOW_VIDEO_DURATION), d.showVideoDuration()));
     }
 
     /** Übernimmt alle bekannten Schlüssel aus {@code changes}; unbekannte führen zu 400. */
@@ -51,7 +54,7 @@ public class SettingsService {
             String stored = switch (key) {
                 case VIEW_MODE -> requireOneOf(key, value, Set.of("expanded", "compact"));
                 case SORT_ORDER -> requireOneOf(key, value, Set.of("newest", "oldest"));
-                case AUTO_MARK_READ, UNREAD_ONLY, DARK_MODE -> requireBoolean(key, value);
+                case AUTO_MARK_READ, UNREAD_ONLY, DARK_MODE, SHOW_VIDEO_DURATION -> requireBoolean(key, value);
                 case REFRESH_INTERVAL -> requireInt(key, value, 5, 1440);
                 case RETENTION_DAYS -> requireInt(key, value, 1, 3650);
                 default -> throw ApiException.badRequest("Unbekannte Einstellung: " + key);

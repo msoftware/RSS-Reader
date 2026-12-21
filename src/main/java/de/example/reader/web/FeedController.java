@@ -4,8 +4,11 @@ import de.example.reader.domain.Feed;
 import de.example.reader.rules.RuleService;
 import de.example.reader.service.FeedRefreshService;
 import de.example.reader.service.FeedService;
+import de.example.reader.service.FeedSettings;
+import de.example.reader.service.FeedSettingsService;
 import de.example.reader.service.RefreshOutcome;
 import de.example.reader.service.SubscriptionService;
+import de.example.reader.service.WebFeedService;
 import de.example.reader.web.dto.FeedDto;
 import de.example.reader.web.dto.Requests;
 import de.example.reader.web.dto.Responses;
@@ -33,20 +36,58 @@ public class FeedController {
     private final FeedRefreshService refresh;
     private final SubscriptionService subscriptions;
     private final RuleService rules;
+    private final FeedSettingsService settings;
+    private final WebFeedService webFeeds;
 
     public FeedController(FeedService feeds, FeedRefreshService refresh, SubscriptionService subscriptions,
-                          RuleService rules) {
+                          RuleService rules, FeedSettingsService settings, WebFeedService webFeeds) {
         this.feeds = feeds;
         this.refresh = refresh;
         this.subscriptions = subscriptions;
         this.rules = rules;
+        this.settings = settings;
+        this.webFeeds = webFeeds;
     }
 
-    /** Abo anlegen (FA-1.1 bis FA-1.3). Bei mehreren gefundenen Feeds: 409 mit {@code candidates}. */
+    /**
+     * Abo anlegen (FA-1.1 bis FA-1.3). Bei mehreren gefundenen Feeds: 409 mit {@code candidates}.
+     * Mit {@code scraper} entsteht ein Web-Feed (FA-E.5.1).
+     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public FeedDto create(@Valid @RequestBody Requests.CreateFeed request) {
+        if (request.scraper() != null) {
+            return toDto(webFeeds.subscribe(request.url(), request.folderId(), request.scraper()));
+        }
         return toDto(feeds.subscribe(request.url(), request.folderId()));
+    }
+
+    /** Vorschau eines Web-Feeds aus URL und Selektoren (FA-E.5.2). */
+    @PostMapping("/web-preview")
+    public WebFeedService.Preview webPreview(@Valid @RequestBody Requests.WebPreview request) {
+        return webFeeds.preview(request.url(), request.scraper());
+    }
+
+    @GetMapping("/{id}/settings")
+    public FeedSettings settings(@PathVariable Long id) {
+        return settings.get(id);
+    }
+
+    @PutMapping("/{id}/settings")
+    public FeedSettings updateSettings(@PathVariable Long id, @RequestBody FeedSettings request) {
+        return settings.update(id, request);
+    }
+
+    /** Vorher und Nachher für den neuesten Artikel mit einem Entwurf der Einstellungen (FA-E.6.4). */
+    @PostMapping("/{id}/settings/preview")
+    public FeedSettingsService.Preview previewSettings(@PathVariable Long id, @RequestBody FeedSettings request) {
+        return settings.preview(id, request);
+    }
+
+    /** Einstellungen auf die gespeicherten Artikel anwenden (FA-E.6.4). */
+    @PostMapping("/{id}/reprocess")
+    public Map<String, Integer> reprocess(@PathVariable Long id) {
+        return Map.of("processed", settings.reprocess(id));
     }
 
     @GetMapping("/{id}")

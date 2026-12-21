@@ -18,7 +18,9 @@ public record AppSettings(
         String sortOrder,
         int refreshIntervalMinutes,
         int retentionDays,
-        boolean darkMode) {
+        boolean darkMode,
+        boolean showVideoDuration) {
 
-    public static final AppSettings DEFAULTS = new AppSettings("expanded", true, true, "newest", 30, 90, false);
+    public static final AppSettings DEFAULTS =
+            new AppSettings("expanded", true, true, "newest", 30, 90, false, false);
 }

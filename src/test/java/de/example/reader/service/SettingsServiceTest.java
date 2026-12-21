@@ -24,7 +24,7 @@ class SettingsServiceTest extends IntegrationTest {
         AppSettings updated = settings.update(Map.of("viewMode", "compact", "autoMarkRead", false,
                 "unreadOnly", false, "sortOrder", "oldest", "refreshIntervalMinutes", 60, "retentionDays", 30,
                 "darkMode", true));
-        assertThat(updated).isEqualTo(new AppSettings("compact", false, false, "oldest", 60, 30, true));
+        assertThat(updated).isEqualTo(new AppSettings("compact", false, false, "oldest", 60, 30, true, false));
         assertThat(settings.update(Map.of("viewMode", "expanded")).viewMode()).isEqualTo("expanded");
     }
 

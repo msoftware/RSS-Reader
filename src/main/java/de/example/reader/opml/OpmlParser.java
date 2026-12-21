@@ -1,5 +1,6 @@
 package de.example.reader.opml;
 
+import de.example.reader.process.ScraperConfig;
 import de.example.reader.service.ApiException;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -23,7 +24,11 @@ public final class OpmlParser {
 
 
     /** Ein Abo aus der Datei; {@code folder} ist {@code null} für Abos ohne Ordner. */
-    public record Entry(String xmlUrl, String htmlUrl, String title, String folder) {
+    public record Entry(String xmlUrl, String htmlUrl, String title, String folder, ScraperConfig scraper) {
+
+        public Entry(String xmlUrl, String htmlUrl, String title, String folder) {
+            this(xmlUrl, htmlUrl, title, folder, null);
+        }
     }
 
     private OpmlParser() {
@@ -64,12 +69,28 @@ public final class OpmlParser {
             }
             String xmlUrl = attr(outline, "xmlUrl");
             if (xmlUrl != null) {
-                result.add(new Entry(xmlUrl, attr(outline, "htmlUrl"), name, path));
+                result.add(new Entry(xmlUrl, attr(outline, "htmlUrl"), name, path, scraper(outline)));
             } else if (child(outline, "outline") != null) {
                 String folderName = name == null ? "Ohne Namen" : name;
                 walk(outline, path == null ? folderName : path + " / " + folderName, result);
             }
         }
+    }
+
+    /** Selektoren eines Web-Feeds aus dem eigenen Namensraum (FA-E.5.4), sonst {@code null}. */
+    private static ScraperConfig scraper(Element outline) {
+        if (!"web".equals(readerAttr(outline, "type"))) {
+            return null;
+        }
+        return new ScraperConfig(readerAttr(outline, "itemSelector"), readerAttr(outline, "titleSelector"),
+                readerAttr(outline, "linkSelector"), readerAttr(outline, "dateSelector"),
+                readerAttr(outline, "dateFormat"), readerAttr(outline, "summarySelector"),
+                readerAttr(outline, "imageSelector"));
+    }
+
+    private static String readerAttr(Element element, String name) {
+        String value = element.getAttributeNS(OpmlExportService.NAMESPACE, name);
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static DocumentBuilderFactory secureFactory() throws ParserConfigurationException {

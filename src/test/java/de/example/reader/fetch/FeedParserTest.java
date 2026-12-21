@@ -128,4 +128,13 @@ class FeedParserTest {
         assertThat(FeedParser.plain("Tom &amp; Jerry <b>live</b>")).isEqualTo("Tom & Jerry live");
         assertThat(FeedParser.plain("   ")).isNull();
     }
+
+    @Test
+    void detectsVideosAndTheirDuration() throws Exception {
+        ParsedFeed feed = parse("video.xml", "application/rss+xml", "https://videos.example.org/feed");
+        assertThat(feed.entries()).extracting(ParsedEntry::videoDurationSeconds)
+                .containsExactly(754, 3723, 0, null);
+        assertThat(parse("rss20.xml", null, "https://blog.example.org/feed").entries())
+                .extracting(ParsedEntry::videoDurationSeconds).containsOnlyNulls();
+    }
 }

@@ -24,6 +24,8 @@ function article(overrides: Partial<ArticleListItem> = {}): ArticleListItem {
     read: false,
     starred: false,
     hidden: false,
+    readingTimeMinutes: 1,
+    videoDurationSeconds: null,
     saveFolderIds: [],
     ...overrides,
   };

@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   refreshIntervalMinutes: 30,
   retentionDays: 90,
   darkMode: false,
+  showVideoDuration: false,
 };
 
 function applyDark(enabled: boolean) {

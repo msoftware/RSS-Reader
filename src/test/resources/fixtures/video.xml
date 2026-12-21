@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"
+     xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>Videos</title>
+    <link>https://videos.example.org/</link>
+    <description>Videos</description>
+    <item>
+      <title>Media RSS mit Dauer</title>
+      <link>https://videos.example.org/1</link>
+      <guid>v-1</guid>
+      <media:content url="https://videos.example.org/1.mp4" type="video/mp4" duration="754"/>
+    </item>
+    <item>
+      <title>Enclosure mit iTunes-Dauer</title>
+      <link>https://videos.example.org/2</link>
+      <guid>v-2</guid>
+      <enclosure url="https://videos.example.org/2.mp4" type="video/mp4" length="100"/>
+      <itunes:duration>1:02:03</itunes:duration>
+    </item>
+    <item>
+      <title>YouTube ohne Dauer</title>
+      <link>https://www.youtube.com/watch?v=abc</link>
+      <guid>v-3</guid>
+    </item>
+    <item>
+      <title>Podcast ist kein Video</title>
+      <link>https://videos.example.org/4</link>
+      <guid>v-4</guid>
+      <enclosure url="https://videos.example.org/4.mp3" type="audio/mpeg" length="100"/>
+      <itunes:duration>30:00</itunes:duration>
+    </item>
+  </channel>
+</rss>

@@ -85,4 +85,18 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, Article
 
     @Query("select a.id from Article a where a.feed.id = :feedId")
     List<Long> findIdsByFeed(@Param("feedId") Long feedId);
+
+    /** Neueste Artikel eines Abos, z. B. für die Vorschau der Feed-Einstellungen (FA-E.6.4). */
+    @Query("select a from Article a where a.feed.id = :feedId order by a.publishedAt desc, a.id desc")
+    List<Article> findLatestByFeed(@Param("feedId") Long feedId, Limit limit);
+
+    /** IDs und Links eines Abos, neueste zuerst, für „Auf vorhandene anwenden“ (FA-E.6.4). */
+    @Query("select a.id, a.link from Article a where a.feed.id = :feedId order by a.publishedAt desc, a.id desc")
+    List<Object[]> findIdsAndLinksByFeed(@Param("feedId") Long feedId);
+
+    @Query("select a from Article a where a.id in :ids")
+    List<Article> findAllByIdIn(@Param("ids") Collection<Long> ids);
+
+    @Query("select a.guidHash from Article a where a.feed.id = :feedId and a.guidHash in :hashes")
+    List<String> findExistingGuidHashes(@Param("feedId") Long feedId, @Param("hashes") Collection<String> hashes);
 }

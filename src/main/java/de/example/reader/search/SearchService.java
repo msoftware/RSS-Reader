@@ -87,6 +87,7 @@ public class SearchService {
             Article a = (Article) row.get(0);
             ArticleRow article = new ArticleRow(a.getId(), a.getFeedId(), a.getFeedTitle(), a.getTitle(), a.getLink(),
                     a.getAuthor(), a.getSummary(), a.getImageUrl(), a.getPublishedAt(), a.isRead(), a.isStarred(), a.isHidden(),
+                    a.getReadingTimeMinutes(), a.getVideoDurationSeconds(),
                     a.getPublishedAt());
             hits.add(new SearchHit(article, first(row.get(1)), first(row.get(2))));
         }

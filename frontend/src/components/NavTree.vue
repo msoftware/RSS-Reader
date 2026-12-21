@@ -125,6 +125,7 @@
         @rename="renameFeed"
         @move="moveFeed"
         @refresh="refreshFeed"
+        @settings="openSettings"
         @toggle-notify="toggleNotify"
         @remove="unsubscribe"
       />
@@ -153,6 +154,7 @@
       @rename="renameFeed"
       @move="moveFeed"
       @refresh="refreshFeed"
+      @settings="openSettings"
       @toggle-notify="toggleNotify"
       @remove="unsubscribe"
     />
@@ -171,6 +173,7 @@ import type { Feed, FeedFolder, SaveFolder } from '@/api/types';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
 import { useArticlesStore } from '@/stores/articles';
 import NavFeedItem from './NavFeedItem.vue';
+import FeedSettingsDialog from './FeedSettingsDialog.vue';
 
 const $q = useQuasar();
 const route = useRoute();
@@ -355,6 +358,17 @@ function moveFeed(feed: Feed) {
       .then(afterChange)
       .catch(notifyError);
   });
+}
+
+/** Feed-Einstellungen (Abschnitt 10.6) */
+function openSettings(feed: Feed) {
+  $q.dialog({ component: FeedSettingsDialog, componentProps: { feed } }).onOk(
+    (result: { saved: boolean; reprocessed: boolean }) => {
+      void afterChange().then(() =>
+        result.reprocessed && isCurrent('feed', feed.id) ? articles.reload() : undefined,
+      );
+    },
+  );
 }
 
 /** „Bei neuen Artikeln benachrichtigen“ (FA-E.3.7) */

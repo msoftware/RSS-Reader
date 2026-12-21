@@ -3,10 +3,14 @@ package de.example.reader.service;
 import de.example.reader.domain.Article;
 import de.example.reader.domain.Feed;
 import de.example.reader.domain.FeedFolder;
+import de.example.reader.domain.SourceType;
 import de.example.reader.fetch.FetchResponse;
 import de.example.reader.fetch.ParsedEntry;
 import de.example.reader.fetch.ParsedFeed;
 import de.example.reader.fetch.TextUtils;
+import de.example.reader.process.ContentProcessor;
+import de.example.reader.process.FeedProcessing;
+import de.example.reader.process.FeedSettingsCodec;
 import de.example.reader.repository.ArticleRepository;
 import de.example.reader.rules.RuleOutcome;
 import de.example.reader.rules.RuleRunner;
@@ -21,9 +25,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Speichert das Ergebnis eines Feed-Abrufs in einer Transaktion je Abo: Metadaten des Abos,
@@ -40,20 +46,34 @@ public class ArticleIngestService {
     private final IndexSyncService indexSync;
     private final SettingsService settings;
     private final RuleRunner ruleRunner;
+    private final ContentProcessor processor;
+    private final FeedSettingsCodec codec;
 
     public ArticleIngestService(FeedRepository feeds, FeedFolderRepository folders, ArticleRepository articles,
-                                IndexSyncService indexSync, SettingsService settings, RuleRunner ruleRunner) {
+                                IndexSyncService indexSync, SettingsService settings, RuleRunner ruleRunner,
+                                ContentProcessor processor, FeedSettingsCodec codec) {
         this.feeds = feeds;
         this.folders = folders;
         this.articles = articles;
         this.indexSync = indexSync;
         this.settings = settings;
         this.ruleRunner = ruleRunner;
+        this.processor = processor;
+        this.codec = codec;
     }
 
     /** Legt ein neues Abo an und speichert die bereits abgerufenen Artikel (FA-1.3). */
     @Transactional
     public Feed createFeed(String feedUrl, Long folderId, FetchResponse response, ParsedFeed parsed, Instant now) {
+        return createFeed(feedUrl, folderId, null, response, parsed, now);
+    }
+
+    /**
+     * Legt ein Abo an; mit {@code scraperConfig} als Web-Feed für eine Seite ohne RSS (Abschnitt 10.5).
+     */
+    @Transactional
+    public Feed createFeed(String feedUrl, Long folderId, String scraperConfig, FetchResponse response,
+                           ParsedFeed parsed, Instant now) {
         if (feeds.existsByFeedUrl(feedUrl)) {
             throw ApiException.conflict(FeedService.DUPLICATE_MESSAGE);
         }
@@ -64,15 +84,46 @@ public class ArticleIngestService {
             feed.setFolder(folder);
         }
         feed.setPosition(feeds.maxPosition() + 1);
+        if (scraperConfig != null) {
+            feed.setSourceType(SourceType.WEB);
+            feed.setScraperConfig(scraperConfig);
+        }
         feeds.save(feed);
         // Keine Benachrichtigungen für die Artikel, die beim Abonnieren schon im Feed stehen
-        applyParsed(feed, response, parsed, now, null, false);
+        applyParsed(feed, response, parsed, now, null, false, Map.of());
         return feed;
+    }
+
+    /** GUIDs der Einträge, die noch nicht gespeichert sind (für „Volltext laden“ vor dem Speichern). */
+    @Transactional(readOnly = true)
+    public Set<String> unknownGuids(Long feedId, List<ParsedEntry> entries) {
+        Map<String, String> byHash = new LinkedHashMap<>();
+        for (ParsedEntry entry : entries) {
+            byHash.putIfAbsent(TextUtils.sha256(entry.guid()), entry.guid());
+        }
+        List<String> hashes = new ArrayList<>(byHash.keySet());
+        for (int i = 0; i < hashes.size(); i += CHUNK) {
+            articles.findExistingGuidHashes(feedId, hashes.subList(i, Math.min(hashes.size(), i + CHUNK)))
+                    .forEach(byHash::remove);
+        }
+        return new LinkedHashSet<>(byHash.values());
     }
 
     /** Übernimmt einen erfolgreichen Abruf. Liefert die Anzahl neuer Artikel. */
     @Transactional
     public int applyFetch(Long feedId, FetchResponse response, ParsedFeed parsed, Instant now) {
+        return applyFetch(feedId, response, parsed, now, Map.of());
+    }
+
+    /**
+     * Übernimmt einen erfolgreichen Abruf.
+     *
+     * @param fullTexts bereits geladene Volltexte je GUID (FA-K.1)
+     * @return Anzahl neuer Artikel
+     */
+    @Transactional
+    public int applyFetch(Long feedId, FetchResponse response, ParsedFeed parsed, Instant now,
+                          Map<String, String> fullTexts) {
         Feed feed = feeds.findById(feedId).orElse(null);
         if (feed == null) {
             return 0; // inzwischen abbestellt
@@ -88,7 +139,7 @@ public class ArticleIngestService {
         Instant skipBefore = feed.getLastSuccessAt() == null
                 ? null
                 : now.minus(Duration.ofDays(settings.get().retentionDays()));
-        int created = applyParsed(feed, response, parsed, now, skipBefore, true);
+        int created = applyParsed(feed, response, parsed, now, skipBefore, true, fullTexts);
         if (!Objects.equals(oldTitle, feed.getDisplayTitle())) {
             articles.updateFeedTitleSnapshot(feed.getId(), feed.getDisplayTitle());
             indexSync.reindexAfterCommit(articles.findIdsByFeed(feed.getId()));
@@ -119,7 +170,8 @@ public class ArticleIngestService {
     }
 
     private int applyParsed(Feed feed, FetchResponse response, ParsedFeed parsed, Instant now, Instant skipBefore,
-                            boolean notify) {
+                            boolean notify, Map<String, String> fullTexts) {
+        FeedProcessing processing = codec.processing(feed);
         if (parsed.title() != null) {
             feed.setTitle(parsed.title());
         }
@@ -161,12 +213,16 @@ public class ArticleIngestService {
                     continue;
                 }
                 article = new Article(feed, entry.guid(), hash, entry.publishedAt(), now);
-                copyContent(article, entry);
+                String fullText = fullTexts.get(entry.guid());
+                if (fullText != null) {
+                    article.setFullText(fullText);
+                }
+                copyContent(article, entry, processing);
                 toSave.add(article);
-            } else if (!Objects.equals(article.getTitle(), entry.title())
-                    || !Objects.equals(article.getContent(), entry.content())) {
+            } else if (!Objects.equals(article.getSourceTitle(), entry.title())
+                    || !Objects.equals(article.getSourceContent(), entry.content())) {
                 // Nur Titel und Inhalt zählen; Lesestatus, Stern und Speicherordner bleiben
-                copyContent(article, entry);
+                copyContent(article, entry, processing);
             }
         }
         // FA-E.2.4: Duplikaterkennung → Regeln → Speichern und Indizieren
@@ -176,14 +232,25 @@ public class ArticleIngestService {
         return toSave.size();
     }
 
-    private static void copyContent(Article article, ParsedEntry entry) {
-        article.setTitle(entry.title());
+    private void copyContent(Article article, ParsedEntry entry, FeedProcessing processing) {
         article.setLink(entry.link());
         article.setAuthor(entry.author());
-        article.setContent(entry.content());
-        article.setSummary(entry.summary());
         article.setImageUrl(entry.imageUrl());
         article.setCategoryList(entry.categories());
+        article.setVideoDurationSeconds(entry.videoDurationSeconds());
+        process(article, entry.title(), entry.content(), processing);
+    }
+
+    /**
+     * Wendet die Einstellungen des Abos auf Titel und Inhalt aus dem Feed an (FA-E.6.2, FA-E.6.3)
+     * und berechnet die Lesezeit (FA-E.7.1).
+     */
+    void process(Article article, String sourceTitle, String sourceContent, FeedProcessing processing) {
+        ContentProcessor.Result result = processor.process(processing, sourceTitle, sourceContent,
+                article.getFullText(), article.getImageUrl(), article.getLink());
+        // Die Zusammenfassung entsteht wie im FeedParser aus dem Inhalt
+        article.applyProcessed(sourceTitle, sourceContent, result.title(), result.content(), result.summary(),
+                result.readingTimeMinutes());
     }
 
     private static void markSuccess(Feed feed, Instant now) {

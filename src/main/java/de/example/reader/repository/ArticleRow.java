@@ -16,5 +16,7 @@ public record ArticleRow(
         boolean read,
         boolean starred,
         boolean hidden,
+        Integer readingTimeMinutes,
+        Integer videoDurationSeconds,
         Instant sortKey) {
 }

@@ -18,7 +18,8 @@ public record ParsedEntry(
         String summary,
         String imageUrl,
         Instant publishedAt,
-        List<String> categories) {
+        List<String> categories,
+        Integer videoDurationSeconds) {
 
     public ParsedEntry {
         categories = categories == null ? List.of() : List.copyOf(categories);

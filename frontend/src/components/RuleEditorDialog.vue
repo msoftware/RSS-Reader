@@ -85,7 +85,12 @@
             class="col"
             dense
             outlined
-            :type="condition.operator === 'OLDER_THAN_DAYS' ? 'number' : 'text'"
+            :type="
+              condition.operator === 'OLDER_THAN_DAYS' ||
+              condition.operator === 'LONGER_THAN_MINUTES'
+                ? 'number'
+                : 'text'
+            "
             :placeholder="condition.operator === 'REGEX' ? 'z. B. ^Release \\d+' : ''"
             maxlength="500"
             aria-label="Wert"

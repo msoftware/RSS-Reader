@@ -17,20 +17,28 @@ public final class CompiledCondition {
 
     public static final int MAX_VALUE_LENGTH = 500;
     public static final int MAX_DAYS = 3650;
+    public static final int MAX_MINUTES = 600;
 
     private final ConditionField field;
     private final ConditionOperator operator;
     private final String needle;
     private final Pattern pattern;
     private final Duration age;
+    private final int minutes;
 
     private CompiledCondition(ConditionField field, ConditionOperator operator, String needle, Pattern pattern,
                               Duration age) {
+        this(field, operator, needle, pattern, age, 0);
+    }
+
+    private CompiledCondition(ConditionField field, ConditionOperator operator, String needle, Pattern pattern,
+                              Duration age, int minutes) {
         this.field = field;
         this.operator = operator;
         this.needle = needle;
         this.pattern = pattern;
         this.age = age;
+        this.minutes = minutes;
     }
 
     /**
@@ -61,16 +69,18 @@ public final class CompiledCondition {
                 }
             }
             case OLDER_THAN_DAYS -> {
-                int days;
-                try {
-                    days = Integer.parseInt(value.strip());
-                } catch (NumberFormatException e) {
-                    days = -1;
-                }
+                int days = parseInt(value);
                 if (days < 1 || days > MAX_DAYS) {
                     throw new IllegalArgumentException("Bitte eine Anzahl Tage von 1 bis " + MAX_DAYS + " angeben.");
                 }
                 yield new CompiledCondition(field, operator, null, null, Duration.ofDays(days));
+            }
+            case LONGER_THAN_MINUTES -> {
+                int min = parseInt(value);
+                if (min < 1 || min > MAX_MINUTES) {
+                    throw new IllegalArgumentException("Bitte eine Anzahl Minuten von 1 bis " + MAX_MINUTES + " angeben.");
+                }
+                yield new CompiledCondition(field, operator, null, null, null, min);
             }
             default -> new CompiledCondition(field, operator, normalize(value), null, null);
         };
@@ -79,6 +89,9 @@ public final class CompiledCondition {
     public boolean test(RuleSubject subject, Instant now) {
         if (field == ConditionField.PUBLISHED) {
             return subject.publishedAt() != null && subject.publishedAt().isBefore(now.minus(age));
+        }
+        if (field == ConditionField.READING_TIME) {
+            return subject.readingTimeMinutes() != null && subject.readingTimeMinutes() > minutes;
         }
         if (field == ConditionField.CATEGORY) {
             for (String category : subject.categories()) {
@@ -101,8 +114,16 @@ public final class CompiledCondition {
             case STARTS_WITH -> normalize(text).startsWith(needle);
             case EQUALS -> normalize(text).equals(needle);
             case REGEX -> pattern.matcher(text).find();
-            case OLDER_THAN_DAYS -> false;
+            case OLDER_THAN_DAYS, LONGER_THAN_MINUTES -> false;
         };
+    }
+
+    private static int parseInt(String value) {
+        try {
+            return Integer.parseInt(value.strip());
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     private static String normalize(String text) {

@@ -1,5 +1,7 @@
 package de.example.reader.fetch;
 
+import com.rometools.modules.itunes.EntryInformation;
+import com.rometools.modules.itunes.ITunes;
 import com.rometools.modules.mediarss.MediaEntryModule;
 import com.rometools.modules.mediarss.MediaModule;
 import com.rometools.modules.mediarss.types.MediaContent;
@@ -142,7 +144,52 @@ public class FeedParser {
                 summary == null || summary.isEmpty() ? null : summary,
                 imageUrl != null && imageUrl.length() <= 2048 ? imageUrl : null,
                 published,
-                categories(entry));
+                categories(entry),
+                videoDuration(entry, link));
+    }
+
+    /**
+     * Laufzeit eines Videos in Sekunden (FA-E.7.3): {@code null}, wenn der Eintrag kein Video ist,
+     * 0, wenn die Dauer unbekannt ist. Als Video gelten YouTube-Links, Enclosures vom Typ video/*
+     * und Media-RSS-Inhalte vom Typ Video; die Dauer kommt aus Media RSS oder itunes:duration.
+     */
+    static Integer videoDuration(SyndEntry entry, String link) {
+        boolean video = link != null && link.matches("(?i)https?://([a-z0-9-]+\\.)?(youtube\\.com|youtu\\.be)/.*");
+        Long seconds = null;
+        for (SyndEnclosure enclosure : entry.getEnclosures()) {
+            if (enclosure.getType() != null && enclosure.getType().toLowerCase(Locale.ROOT).startsWith("video/")) {
+                video = true;
+            }
+        }
+        try {
+            if (entry.getModule(MediaModule.URI) instanceof MediaEntryModule media) {
+                List<MediaContent> contents = new ArrayList<>(List.of(media.getMediaContents()));
+                for (MediaGroup group : media.getMediaGroups()) {
+                    contents.addAll(List.of(group.getContents()));
+                }
+                for (MediaContent mc : contents) {
+                    String medium = mc.getMedium() == null ? "" : mc.getMedium();
+                    String type = mc.getType() == null ? "" : mc.getType().toLowerCase(Locale.ROOT);
+                    if (medium.equalsIgnoreCase("video") || type.startsWith("video/")) {
+                        video = true;
+                        if (seconds == null && mc.getDuration() != null && mc.getDuration() > 0) {
+                            seconds = mc.getDuration();
+                        }
+                    }
+                }
+            }
+            if (video && seconds == null
+                    && entry.getModule(ITunes.URI) instanceof EntryInformation itunes
+                    && itunes.getDuration() != null && itunes.getDuration().getMilliseconds() > 0) {
+                seconds = itunes.getDuration().getMilliseconds() / 1000;
+            }
+        } catch (RuntimeException ignored) {
+            // Defekte Angaben ändern nichts am Artikel
+        }
+        if (!video) {
+            return null;
+        }
+        return seconds == null ? 0 : (int) Math.min(seconds, Integer.MAX_VALUE);
     }
 
     private static List<String> categories(SyndEntry entry) {

@@ -5,6 +5,8 @@ import type {
   Counts,
   Feed,
   FeedFolder,
+  FeedSettings,
+  FeedSettingsPreview,
   NotificationSettings,
   NotificationSettingsUpdate,
   NotificationTestResult,
@@ -14,10 +16,12 @@ import type {
   RuleDraft,
   RuleTestResult,
   SaveFolder,
+  ScraperConfig,
   SearchResult,
   Settings,
   SortOrder,
   Subscriptions,
+  WebPreview,
 } from './types';
 
 export interface ArticleListParams {
@@ -47,8 +51,17 @@ export const api = {
   subscriptions: () => http.get<Subscriptions>('/subscriptions').then((r) => r.data),
   counts: () => http.get<Counts>('/counts').then((r) => r.data),
 
-  createFeed: (url: string, folderId: number | null) =>
-    http.post<Feed>('/feeds', { url, folderId }).then((r) => r.data),
+  createFeed: (url: string, folderId: number | null, scraper?: ScraperConfig) =>
+    http.post<Feed>('/feeds', { url, folderId, scraper }).then((r) => r.data),
+  webPreview: (url: string, scraper: ScraperConfig) =>
+    http.post<WebPreview>('/feeds/web-preview', { url, scraper }).then((r) => r.data),
+  feedSettings: (id: number) => http.get<FeedSettings>(`/feeds/${id}/settings`).then((r) => r.data),
+  saveFeedSettings: (id: number, settings: FeedSettings) =>
+    http.put<FeedSettings>(`/feeds/${id}/settings`, settings).then((r) => r.data),
+  previewFeedSettings: (id: number, settings: FeedSettings) =>
+    http.post<FeedSettingsPreview>(`/feeds/${id}/settings/preview`, settings).then((r) => r.data),
+  reprocessFeed: (id: number) =>
+    http.post<{ processed: number }>(`/feeds/${id}/reprocess`).then((r) => r.data),
   updateFeed: (id: number, changes: { customTitle?: string | null; folderId?: number | null }) =>
     http.patch<Feed>(`/feeds/${id}`, changes).then((r) => r.data),
   deleteFeed: (id: number) => http.delete(`/feeds/${id}`).then(() => undefined),

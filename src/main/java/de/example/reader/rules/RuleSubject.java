@@ -20,10 +20,16 @@ public final class RuleSubject {
     private final String link;
     private final List<String> categories;
     private final Instant publishedAt;
+    private final Integer readingTimeMinutes;
     private String contentText;
 
     public RuleSubject(Long feedId, Long folderId, String title, String contentHtml, String summary, String author,
                        String link, List<String> categories, Instant publishedAt) {
+        this(feedId, folderId, title, contentHtml, summary, author, link, categories, publishedAt, null);
+    }
+
+    public RuleSubject(Long feedId, Long folderId, String title, String contentHtml, String summary, String author,
+                       String link, List<String> categories, Instant publishedAt, Integer readingTimeMinutes) {
         this.feedId = feedId;
         this.folderId = folderId;
         this.title = title;
@@ -33,13 +39,14 @@ public final class RuleSubject {
         this.link = link;
         this.categories = categories == null ? List.of() : categories;
         this.publishedAt = publishedAt;
+        this.readingTimeMinutes = readingTimeMinutes;
     }
 
     public static RuleSubject of(Article article) {
         Feed feed = article.getFeed();
         return new RuleSubject(feed == null ? null : feed.getId(), feed == null ? null : feed.getFolderId(),
                 article.getTitle(), article.getContent(), article.getSummary(), article.getAuthor(), article.getLink(),
-                article.getCategoryList(), article.getPublishedAt());
+                article.getCategoryList(), article.getPublishedAt(), article.getReadingTimeMinutes());
     }
 
     public Long feedId() {
@@ -58,6 +65,10 @@ public final class RuleSubject {
         return publishedAt;
     }
 
+    public Integer readingTimeMinutes() {
+        return readingTimeMinutes;
+    }
+
     /** Text eines Feldes; für {@link ConditionField#CONTENT} der Klartext ohne HTML. */
     public String text(ConditionField field) {
         return switch (field) {
@@ -66,7 +77,7 @@ public final class RuleSubject {
             case SUMMARY -> summary;
             case AUTHOR -> author;
             case LINK -> link;
-            case CATEGORY, PUBLISHED -> throw new IllegalArgumentException("Kein Textfeld: " + field);
+            case CATEGORY, PUBLISHED, READING_TIME -> throw new IllegalArgumentException("Kein Textfeld: " + field);
         };
     }
 

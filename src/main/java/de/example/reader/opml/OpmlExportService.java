@@ -2,6 +2,9 @@ package de.example.reader.opml;
 
 import de.example.reader.domain.Feed;
 import de.example.reader.domain.FeedFolder;
+import de.example.reader.domain.SourceType;
+import de.example.reader.process.FeedSettingsCodec;
+import de.example.reader.process.ScraperConfig;
 import de.example.reader.repository.FeedFolderRepository;
 import de.example.reader.repository.FeedRepository;
 import org.springframework.stereotype.Service;
@@ -31,13 +34,20 @@ import java.util.Map;
 @Service
 public class OpmlExportService {
 
+    /** Namensraum für die eigenen Attribute von Web-Feeds (FA-E.5.4). */
+    public static final String NAMESPACE = "urn:x-rss-reader:opml:1";
+    public static final String PREFIX = "reader";
+
     private final FeedRepository feeds;
     private final FeedFolderRepository folders;
+    private final FeedSettingsCodec codec;
     private final Clock clock;
 
-    public OpmlExportService(FeedRepository feeds, FeedFolderRepository folders, Clock clock) {
+    public OpmlExportService(FeedRepository feeds, FeedFolderRepository folders, FeedSettingsCodec codec,
+                             Clock clock) {
         this.feeds = feeds;
         this.folders = folders;
+        this.codec = codec;
         this.clock = clock;
     }
 
@@ -49,6 +59,7 @@ public class OpmlExportService {
     public byte[] export() {
         try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
             factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
             Document doc = factory.newDocumentBuilder().newDocument();
             Element opml = doc.createElement("opml");
@@ -66,7 +77,12 @@ public class OpmlExportService {
 
             Map<Long, List<Feed>> byFolder = new LinkedHashMap<>();
             List<Feed> withoutFolder = new ArrayList<>();
-            for (Feed feed : feeds.findAllOrdered()) {
+            List<Feed> all = feeds.findAllOrdered();
+            if (all.stream().anyMatch(f -> f.getSourceType() == SourceType.WEB)) {
+                // Nur mit Web-Feeds: andere Reader ignorieren die Attribute (FA-E.5.4)
+                opml.setAttributeNS(XMLConstants.XMLNS_ATTRIBUTE_NS_URI, "xmlns:" + PREFIX, NAMESPACE);
+            }
+            for (Feed feed : all) {
                 if (feed.getFolderId() == null) {
                     withoutFolder.add(feed);
                 } else {
@@ -100,7 +116,7 @@ public class OpmlExportService {
         }
     }
 
-    private static Element feedOutline(Document doc, Feed feed) {
+    private Element feedOutline(Document doc, Feed feed) {
         Element outline = doc.createElement("outline");
         outline.setAttribute("type", "rss");
         outline.setAttribute("text", feed.getDisplayTitle());
@@ -109,7 +125,24 @@ public class OpmlExportService {
         if (feed.getSiteUrl() != null) {
             outline.setAttribute("htmlUrl", feed.getSiteUrl());
         }
+        ScraperConfig config = feed.getSourceType() == SourceType.WEB ? codec.scraperConfig(feed) : null;
+        if (config != null) {
+            reader(outline, "type", "web");
+            reader(outline, "itemSelector", config.itemSelector());
+            reader(outline, "titleSelector", config.titleSelector());
+            reader(outline, "linkSelector", config.linkSelector());
+            reader(outline, "dateSelector", config.dateSelector());
+            reader(outline, "dateFormat", config.dateFormat());
+            reader(outline, "summarySelector", config.summarySelector());
+            reader(outline, "imageSelector", config.imageSelector());
+        }
         return outline;
+    }
+
+    private static void reader(Element outline, String name, String value) {
+        if (value != null) {
+            outline.setAttributeNS(NAMESPACE, PREFIX + ":" + name, value);
+        }
     }
 
     private static void appendText(Document doc, Element parent, String name, String text) {

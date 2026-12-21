@@ -17,6 +17,7 @@ export const FIELD_OPERATORS: Record<ConditionField, ConditionOperator[]> = {
   LINK: ['CONTAINS', 'NOT_CONTAINS', 'REGEX'],
   CATEGORY: ['EQUALS', 'CONTAINS'],
   PUBLISHED: ['OLDER_THAN_DAYS'],
+  READING_TIME: ['LONGER_THAN_MINUTES'],
 };
 
 export const FIELD_LABELS: Record<ConditionField, string> = {
@@ -27,6 +28,7 @@ export const FIELD_LABELS: Record<ConditionField, string> = {
   LINK: 'Link (URL)',
   CATEGORY: 'Kategorie',
   PUBLISHED: 'Veröffentlicht',
+  READING_TIME: 'Lesezeit',
 };
 
 export const OPERATOR_LABELS: Record<ConditionOperator, string> = {
@@ -36,6 +38,7 @@ export const OPERATOR_LABELS: Record<ConditionOperator, string> = {
   REGEX: 'regulärer Ausdruck',
   EQUALS: 'ist gleich',
   OLDER_THAN_DAYS: 'älter als (Tage)',
+  LONGER_THAN_MINUTES: 'länger als (Minuten)',
 };
 
 export const ACTION_LABELS: Record<ActionType, string> = {

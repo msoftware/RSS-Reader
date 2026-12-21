@@ -2,6 +2,8 @@ package de.example.reader.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -65,6 +67,39 @@ public class Feed {
 
     @Column(name = "error_count", nullable = false)
     private int errorCount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source_type", nullable = false, length = 5)
+    private SourceType sourceType = SourceType.FEED;
+
+    /** Selektoren eines Web-Feeds als JSON (FA-E.5.1). */
+    @Column(name = "scraper_config", length = 4000)
+    private String scraperConfig;
+
+    /** „Volltext laden“ (FA-K.1, FA-E.6.2). */
+    @Column(name = "full_text", nullable = false)
+    private boolean fullText;
+
+    @Column(name = "content_selector", length = 500)
+    private String contentSelector;
+
+    /** Selektoren für zu entfernende Elemente, durch Zeilenumbruch getrennt. */
+    @Column(name = "remove_selectors", length = 2000)
+    private String removeSelectors;
+
+    /** Umschreib-Regeln als JSON (FA-E.6.3). */
+    @Column(name = "rewrite_rules", length = 8000)
+    private String rewriteRules;
+
+    /** Eigenes Abrufintervall, {@code null} = Einstellung der App (FA-E.6.5). */
+    @Column(name = "fetch_interval_minutes")
+    private Integer fetchIntervalMinutes;
+
+    @Column(name = "user_agent", length = 500)
+    private String userAgent;
+
+    @Column(nullable = false)
+    private boolean paused;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -210,5 +245,77 @@ public class Feed {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public SourceType getSourceType() {
+        return sourceType;
+    }
+
+    public void setSourceType(SourceType sourceType) {
+        this.sourceType = sourceType;
+    }
+
+    public String getScraperConfig() {
+        return scraperConfig;
+    }
+
+    public void setScraperConfig(String scraperConfig) {
+        this.scraperConfig = scraperConfig;
+    }
+
+    public boolean isFullText() {
+        return fullText;
+    }
+
+    public void setFullText(boolean fullText) {
+        this.fullText = fullText;
+    }
+
+    public String getContentSelector() {
+        return contentSelector;
+    }
+
+    public void setContentSelector(String contentSelector) {
+        this.contentSelector = contentSelector;
+    }
+
+    public String getRemoveSelectors() {
+        return removeSelectors;
+    }
+
+    public void setRemoveSelectors(String removeSelectors) {
+        this.removeSelectors = removeSelectors;
+    }
+
+    public String getRewriteRules() {
+        return rewriteRules;
+    }
+
+    public void setRewriteRules(String rewriteRules) {
+        this.rewriteRules = rewriteRules;
+    }
+
+    public Integer getFetchIntervalMinutes() {
+        return fetchIntervalMinutes;
+    }
+
+    public void setFetchIntervalMinutes(Integer fetchIntervalMinutes) {
+        this.fetchIntervalMinutes = fetchIntervalMinutes;
+    }
+
+    public String getUserAgent() {
+        return userAgent;
+    }
+
+    public void setUserAgent(String userAgent) {
+        this.userAgent = userAgent;
+    }
+
+    public boolean isPaused() {
+        return paused;
+    }
+
+    public void setPaused(boolean paused) {
+        this.paused = paused;
     }
 }

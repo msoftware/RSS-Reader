@@ -16,6 +16,83 @@ export interface Feed {
   lastSuccessAt: string | null;
   /** „Bei neuen Artikeln benachrichtigen“ (FA-E.3.7) */
   notifyOnNew: boolean;
+  /** FEED = RSS/Atom, WEB = Seite ohne Feed (Abschnitt 10.5) */
+  sourceType: SourceType;
+  paused: boolean;
+}
+
+export type SourceType = 'FEED' | 'WEB';
+
+/** Selektoren eines Web-Feeds (FA-E.5.1) */
+export interface ScraperConfig {
+  itemSelector: string;
+  titleSelector: string;
+  linkSelector: string;
+  dateSelector?: string | null;
+  dateFormat?: string | null;
+  summarySelector?: string | null;
+  imageSelector?: string | null;
+}
+
+export interface WebPreviewItem {
+  title: string | null;
+  link: string | null;
+  publishedAt: string | null;
+  dateFound: boolean;
+  summary: string | null;
+  imageUrl: string | null;
+  missing: string[];
+}
+
+export interface WebPreview {
+  pageTitle: string | null;
+  pageUrl: string;
+  total: number;
+  valid: number;
+  items: WebPreviewItem[];
+}
+
+export type RewriteRuleType = 'REMOVE' | 'REPLACE' | 'INSERT_IMAGE';
+
+/** Umschreib-Regel (FA-E.6.3) */
+export interface RewriteRule {
+  type: RewriteRuleType;
+  selector?: string | null;
+  target?: 'TITLE' | 'CONTENT' | null;
+  pattern?: string | null;
+  replacement?: string | null;
+}
+
+/** Einstellungen je Feed (Abschnitt 10.6) */
+export interface FeedSettings {
+  title: string | null;
+  customTitle: string | null;
+  folderId: number | null;
+  fetchIntervalMinutes: number | null;
+  paused: boolean;
+  userAgent: string | null;
+  fullText: boolean;
+  contentSelector: string | null;
+  removeSelectors: string[];
+  rewriteRules: RewriteRule[];
+  sourceType: SourceType;
+  feedUrl: string;
+  scraper: ScraperConfig | null;
+}
+
+export interface ContentVersion {
+  title: string | null;
+  content: string | null;
+  readingTimeMinutes: number | null;
+}
+
+export interface FeedSettingsPreview {
+  articleId: number;
+  link: string | null;
+  before: ContentVersion;
+  after: ContentVersion;
+  fullTextRequested: boolean;
+  fullTextLoaded: boolean;
 }
 
 export interface FeedFolder {
@@ -62,6 +139,10 @@ export interface ArticleListItem {
   starred: boolean;
   /** Von einer Regel ausgeblendet (FA-E.2.3) */
   hidden: boolean;
+  /** Geschätzte Lesezeit (FA-E.7.1) */
+  readingTimeMinutes: number | null;
+  /** Laufzeit eines Videos: null = kein Video, 0 = unbekannt (FA-E.7.3) */
+  videoDurationSeconds: number | null;
   saveFolderIds: number[];
   /** Nur bei Suchtreffern: HTML-kodiert, Fundstellen in <mark> */
   titleHighlight?: string | null;
@@ -97,6 +178,8 @@ export interface Settings {
   refreshIntervalMinutes: number;
   retentionDays: number;
   darkMode: boolean;
+  /** Laufzeit statt Lesezeit bei Videos (FA-E.7.3) */
+  showVideoDuration: boolean;
 }
 
 export interface FeedCandidate {
@@ -131,9 +214,15 @@ export interface RefreshResult {
 export type RuleScope = 'ALL' | 'FOLDER' | 'FEED';
 export type MatchMode = 'ALL' | 'ANY';
 export type ConditionField =
-  'TITLE' | 'CONTENT' | 'SUMMARY' | 'AUTHOR' | 'LINK' | 'CATEGORY' | 'PUBLISHED';
+  'TITLE' | 'CONTENT' | 'SUMMARY' | 'AUTHOR' | 'LINK' | 'CATEGORY' | 'PUBLISHED' | 'READING_TIME';
 export type ConditionOperator =
-  'CONTAINS' | 'NOT_CONTAINS' | 'STARTS_WITH' | 'REGEX' | 'EQUALS' | 'OLDER_THAN_DAYS';
+  | 'CONTAINS'
+  | 'NOT_CONTAINS'
+  | 'STARTS_WITH'
+  | 'REGEX'
+  | 'EQUALS'
+  | 'OLDER_THAN_DAYS'
+  | 'LONGER_THAN_MINUTES';
 export type ActionType = 'MARK_READ' | 'STAR' | 'SAVE' | 'HIDE' | 'NOTIFY';
 
 export interface RuleCondition {

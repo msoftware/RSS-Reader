@@ -39,6 +39,8 @@ function feed(id: number, folderId: number | null, unreadCount: number) {
     lastFetchedAt: null,
     lastSuccessAt: null,
     notifyOnNew: false,
+    sourceType: 'FEED' as const,
+    paused: false,
   };
 }
 
@@ -66,6 +68,8 @@ function item(id: number, feedId: number, read = false): ArticleListItem {
     read,
     starred: false,
     hidden: false,
+    readingTimeMinutes: 1,
+    videoDurationSeconds: null,
     saveFolderIds: [],
   };
 }

@@ -27,6 +27,12 @@
             label="Dunkles Farbschema"
             @update:model-value="save({ darkMode: $event })"
           />
+          <q-toggle
+            :model-value="settings.settings.showVideoDuration"
+            label="Bei Videos die Laufzeit statt der Lesezeit zeigen"
+            data-test="show-video-duration"
+            @update:model-value="save({ showVideoDuration: $event })"
+          />
           <div class="row q-col-gutter-md q-mt-xs">
             <q-select
               class="col-12 col-sm-6"

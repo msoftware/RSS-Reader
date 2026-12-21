@@ -38,6 +38,16 @@ const routes = {
   '/news.xml': () => ['application/rss+xml', rss('Nachrichten', 'news', 5)],
   '/opml-a.xml': () => ['application/rss+xml', rss('Import A', 'a', 3)],
   '/opml-b.xml': () => ['application/rss+xml', rss('Import B', 'b', 3)],
+  '/stadtwerke/': () => [
+    'text/html',
+    `<!doctype html><html><head><title>Stadtwerke</title></head><body>
+     <article class="teaser"><h2>Neue Ladesäulen</h2><time datetime="2026-06-01T10:00:00Z">1.6.2026</time>
+       <p class="lead">Vier weitere Ladepunkte. Anzeige: Strom sparen!</p><a href="/stadtwerke/ladesaeulen">mehr</a></article>
+     <article class="teaser"><h2>Wasserzähler</h2><span class="datum">28.05.2026</span>
+       <p class="lead">Tausch im Juni.</p><a href="wasser">mehr</a></article>
+     <article class="teaser"><h2>Ohne Link</h2></article>
+     </body></html>`,
+  ],
   '/site.html': () => [
     'text/html',
     `<!doctype html><html><head><title>Seite</title>

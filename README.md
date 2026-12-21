@@ -4,7 +4,8 @@ Selbst gehosteter Feed-Reader für einen Nutzer im Stil des Google Reader. Er ab
 Atom-Feeds, zeigt die Artikel in einer kompakten oder erweiterten Liste und markiert sie beim
 Durchscrollen automatisch als gelesen. Mit Sternen, Speicherordnern, Volltextsuche, OPML-Import und
 -Export, Tastaturkürzeln sowie Regeln, die neue Artikel automatisch markieren, speichern, ausblenden
-oder als Push-Nachricht über [ntfy](https://ntfy.sh/) melden.
+oder als Push-Nachricht über [ntfy](https://ntfy.sh/) melden. Seiten ohne Feed lassen sich über
+CSS-Selektoren abonnieren, und je Abo gibt es Volltext, Umschreib-Regeln und ein eigenes Intervall.
 
 Backend: Spring Boot 4.2, Hibernate ORM 7, H2 (Datei), Flyway, ROME, jsoup, Hibernate Search mit Lucene.
 Frontend: Vue 3, Quasar 2, Pinia, Vue Router, Axios. Beides wird zu einem JAR gebaut.
@@ -86,6 +87,18 @@ ntfy-App dasselbe Topic abonnieren. Auf ntfy.sh kann jeder ein Topic lesen, der 
 zufälliges Topic, ein Zugangstoken oder ein eigener ntfy-Server schützen davor. Token und Passwort
 liegen mit AES-GCM verschlüsselt in der Datenbank, der Schlüssel in `data/secret.key`. Einzelne Abos
 melden neue Artikel auch direkt über ihr Kontextmenü („Bei neuen Artikeln benachrichtigen“).
+
+### Feed-Werkzeuge
+
+- **Webseite ohne Feed:** Im Dialog „Abo hinzufügen“ die Quelle „Webseite ohne Feed“ wählen und
+  CSS-Selektoren für Eintrag, Titel und Link angeben (optional Datum, Zusammenfassung, Bild).
+  „Vorschau“ zeigt die ersten zehn Einträge. JavaScript auf der Seite wird nicht ausgeführt.
+- **Feed-Einstellungen** (Kontextmenü eines Abos): Titel, Ordner, eigenes Abrufintervall, Pause,
+  User-Agent, „Volltext laden“, Selektoren zum Entfernen und Umschreib-Regeln. „Vorschau“ zeigt den
+  neuesten Artikel vorher und nachher, „Auf vorhandene anwenden“ verarbeitet die gespeicherten Artikel
+  neu und lässt Lesestatus, Stern und Speicherordner unverändert.
+- **Lesezeit** steht neben dem Datum (kompakte Ansicht: im Tooltip). Unter „Einstellungen“ lässt sich
+  für Videos die Laufzeit einschalten.
 
 ## Backup
 
@@ -172,12 +185,14 @@ gelesen, `1`/`2` erweiterte/kompakte Ansicht, `/` Suche.
 │   ├── repository/              Spring Data und Listenabfragen mit Cursor
 │   ├── service/                 Abos, Artikel, Abruf, Aufbewahrung, Einstellungen
 │   ├── fetch/                   HTTP-Abruf, Parser (ROME), Feed-Erkennung, HTML-Bereinigung
+│   ├── process/                 Volltext, Umschreib-Regeln, Lesezeit, Web-Feeds aus HTML
 │   ├── search/                  Hibernate Search: Analyzer, Suche, Indexpflege
 │   ├── opml/                    Import und Export
 │   ├── rules/                   Regel-Engine, Regeln verwalten, testen und anwenden
 │   ├── notify/                  ntfy-Versand, Drosselung, Ruhezeit, verschlüsselte Zugangsdaten
 │   ├── perf/                    Seed-Skript (Profil perf)
 │   └── web/                     REST-Controller, DTOs, Fehlerbehandlung, Sicherheits-Header
+├── src/main/java/db/migration/        Flyway-Migrationen in Java (Lesezeit nachrechnen)
 ├── src/main/resources/db/migration/   Flyway-Skripte
 └── frontend/                    Quasar-Projekt (Vue 3, TypeScript)
     ├── src/api/                 Axios-Client und Typen

@@ -14,6 +14,11 @@
     <q-item-section class="ellipsis-1" :class="{ 'nav-unread': feed.unreadCount > 0 }">
       {{ feed.title }}
     </q-item-section>
+    <q-item-section v-if="feed.paused" side>
+      <q-icon name="pause_circle" color="grey-7" size="18px" aria-label="Abruf pausiert">
+        <q-tooltip>Abruf pausiert</q-tooltip>
+      </q-icon>
+    </q-item-section>
     <q-item-section v-if="feed.errorCount > 0" side>
       <q-icon
         name="warning"
@@ -37,6 +42,9 @@
         </q-item>
         <q-item v-close-popup clickable @click="emit('refresh', feed)">
           <q-item-section>Abrufen</q-item-section>
+        </q-item>
+        <q-item v-close-popup clickable data-test="feed-settings" @click="emit('settings', feed)">
+          <q-item-section>Feed-Einstellungen …</q-item-section>
         </q-item>
         <q-item
           v-close-popup
@@ -70,6 +78,7 @@ const emit = defineEmits<{
   rename: [feed: Feed];
   move: [feed: Feed];
   refresh: [feed: Feed];
+  settings: [feed: Feed];
   'toggle-notify': [feed: Feed];
   remove: [feed: Feed];
 }>();

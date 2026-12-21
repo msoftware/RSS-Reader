@@ -2,9 +2,13 @@ package de.example.reader.opml;
 
 import de.example.reader.domain.Feed;
 import de.example.reader.domain.FeedFolder;
+import de.example.reader.domain.SourceType;
 import de.example.reader.fetch.FetchException;
 import de.example.reader.fetch.TextUtils;
 import de.example.reader.fetch.UrlUtils;
+import de.example.reader.process.FeedSettingsCodec;
+import de.example.reader.process.ScraperConfig;
+import de.example.reader.process.WebFeedParser;
 import de.example.reader.repository.FeedFolderRepository;
 import de.example.reader.repository.FeedRepository;
 import de.example.reader.service.FeedRefreshService;
@@ -34,13 +38,15 @@ public class OpmlImportService {
     private final FeedRepository feeds;
     private final FeedFolderRepository folders;
     private final FeedRefreshService refreshService;
+    private final FeedSettingsCodec codec;
     private final Clock clock;
 
     public OpmlImportService(FeedRepository feeds, FeedFolderRepository folders, FeedRefreshService refreshService,
-                             Clock clock) {
+                             FeedSettingsCodec codec, Clock clock) {
         this.feeds = feeds;
         this.folders = folders;
         this.refreshService = refreshService;
+        this.codec = codec;
         this.clock = clock;
     }
 
@@ -70,6 +76,15 @@ public class OpmlImportService {
                 failed.add(new OpmlImportReport.Item(title, url, "Adresse ist zu lang."));
                 continue;
             }
+            ScraperConfig scraper = entry.scraper();
+            if (scraper != null) {
+                try {
+                    WebFeedParser.validate(scraper);
+                } catch (IllegalArgumentException e) {
+                    failed.add(new OpmlImportReport.Item(title, url, e.getMessage()));
+                    continue;
+                }
+            }
             if (!seen.add(url) || feeds.existsByFeedUrl(url)) {
                 skipped.add(new OpmlImportReport.Item(title, url, "Bereits abonniert"));
                 continue;
@@ -94,6 +109,10 @@ public class OpmlImportService {
             if (htmlUrl != null && UrlUtils.isHttpUrl(htmlUrl) && htmlUrl.length() <= 2048) {
                 feed.setSiteUrl(htmlUrl);
                 feed.setFaviconUrl(UrlUtils.faviconFor(htmlUrl));
+            }
+            if (scraper != null) {
+                feed.setSourceType(SourceType.WEB);
+                feed.setScraperConfig(codec.writeScraperConfig(scraper));
             }
             feed.setFolder(folder);
             feed.setPosition(position++);

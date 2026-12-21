@@ -26,6 +26,7 @@ import org.hibernate.search.mapper.pojo.mapping.definition.annotation.PropertyVa
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 import static de.example.reader.search.GermanAnalysisConfigurer.GERMAN;
 import static de.example.reader.search.GermanAnalysisConfigurer.GERMAN_HTML;
@@ -109,6 +110,30 @@ public class Article {
 
     @Column(name = "hidden_by_rule_id")
     private Long hiddenByRuleId;
+
+    /** Unveränderter Inhalt aus dem Feed, falls Einstellungen des Abos ihn verändert haben (FA-E.6.4). */
+    @Lob
+    @Basic(fetch = FetchType.LAZY)
+    @Column(name = "feed_content", columnDefinition = "clob")
+    private String feedContent;
+
+    /** Unveränderter Titel aus dem Feed, falls eine Umschreib-Regel ihn verändert hat. */
+    @Column(name = "original_title", length = 1000)
+    private String originalTitle;
+
+    /** Zwischenspeicher für „Volltext laden“ (FA-K.1). */
+    @Lob
+    @Basic(fetch = FetchType.LAZY)
+    @Column(name = "full_text", columnDefinition = "clob")
+    private String fullText;
+
+    /** Geschätzte Lesezeit (FA-E.7.1). */
+    @Column(name = "reading_time_minutes")
+    private Integer readingTimeMinutes;
+
+    /** Laufzeit eines Videos (FA-E.7.3): {@code null} = kein Video, 0 = Dauer unbekannt. */
+    @Column(name = "video_duration_seconds")
+    private Integer videoDurationSeconds;
 
     /** Kategorien aus dem Feed, durch Zeilenumbruch getrennt (Bedingung „Kategorie“, FA-E.2.2). */
     @Column(length = 1000)
@@ -290,5 +315,60 @@ public class Article {
             joined.append(clean);
         }
         this.categories = joined.isEmpty() ? null : joined.toString();
+    }
+
+    /** Titel, wie er im Feed stand. */
+    public String getSourceTitle() {
+        return originalTitle != null ? originalTitle : title;
+    }
+
+    /** Inhalt, wie er im Feed stand. */
+    public String getSourceContent() {
+        return feedContent != null ? feedContent : content;
+    }
+
+    /**
+     * Übernimmt das Ergebnis der Verarbeitung und merkt sich den Feed-Stand nur, wenn er abweicht.
+     */
+    public void applyProcessed(String sourceTitle, String sourceContent, String newTitle, String newContent,
+                               String newSummary, Integer readingTime) {
+        this.title = newTitle;
+        this.content = newContent;
+        this.summary = newSummary;
+        this.originalTitle = Objects.equals(sourceTitle, newTitle) ? null : sourceTitle;
+        this.feedContent = Objects.equals(sourceContent, newContent) ? null : sourceContent;
+        this.readingTimeMinutes = readingTime;
+    }
+
+    public String getFeedContent() {
+        return feedContent;
+    }
+
+    public String getOriginalTitle() {
+        return originalTitle;
+    }
+
+    public String getFullText() {
+        return fullText;
+    }
+
+    public void setFullText(String fullText) {
+        this.fullText = fullText;
+    }
+
+    public Integer getReadingTimeMinutes() {
+        return readingTimeMinutes;
+    }
+
+    public void setReadingTimeMinutes(Integer readingTimeMinutes) {
+        this.readingTimeMinutes = readingTimeMinutes;
+    }
+
+    public Integer getVideoDurationSeconds() {
+        return videoDurationSeconds;
+    }
+
+    public void setVideoDurationSeconds(Integer videoDurationSeconds) {
+        this.videoDurationSeconds = videoDurationSeconds;
     }
 }

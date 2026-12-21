@@ -301,6 +301,7 @@
                                         <include>de.example.reader.service</include>
                                         <include>de.example.reader.rules</include>
                                         <include>de.example.reader.notify</include>
+                                        <include>de.example.reader.process</include>
                                     </includes>
                                     <limits>
                                         <limit>

@@ -16,7 +16,9 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.time.Instant;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -286,9 +288,70 @@ class ApiTest extends IntegrationTest {
         mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON)
                         .content(json("{'viewMode':'compact','autoMarkRead':false}")))
                 .andExpect(jsonPath("$.viewMode").value("compact"))
-                .andExpect(jsonPath("$.autoMarkRead").value(false));
+                .andExpect(jsonPath("$.autoMarkRead").value(false))
+                .andExpect(jsonPath("$.showVideoDuration").value(false));
+        mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'showVideoDuration':true}")))
+                .andExpect(jsonPath("$.showVideoDuration").value(true));
         mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content(json("{'viewMode':'x'}")))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void feedToolsOverApi() throws Exception {
+        serve("/news/", "web-news.html", "text/html; charset=utf-8");
+        String scraper = "'scraper':{'itemSelector':'article.teaser','titleSelector':'h2','linkSelector':'a.more',"
+                + "'dateSelector':'time, .datum','dateFormat':'dd.MM.yyyy','summarySelector':'p.lead'}";
+        mvc.perform(post("/api/feeds/web-preview").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'url':'" + url("/news/") + "'," + scraper + "}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(4))
+                .andExpect(jsonPath("$.valid").value(3))
+                .andExpect(jsonPath("$.items[2].missing[0]").value("Link"));
+        mvc.perform(post("/api/feeds/web-preview").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'url':'" + url("/news/") + "','scraper':{'itemSelector':'li'}}")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("Titel")));
+
+        String created = mvc.perform(post("/api/feeds").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'url':'" + url("/news/") + "'," + scraper + "}")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sourceType").value("WEB"))
+                .andExpect(jsonPath("$.paused").value(false))
+                .andExpect(jsonPath("$.unreadCount").value(3))
+                .andReturn().getResponse().getContentAsString();
+        String id = created.replaceAll("(?s).*?\"id\":(\\d+).*", "$1");
+
+        mvc.perform(get("/api/feeds/" + id + "/settings"))
+                .andExpect(jsonPath("$.sourceType").value("WEB"))
+                .andExpect(jsonPath("$.scraper.itemSelector").value("article.teaser"))
+                .andExpect(jsonPath("$.removeSelectors", hasSize(0)));
+        String settings = "{'customTitle':'Stadtwerke','fetchIntervalMinutes':60,'paused':true,'fullText':false,"
+                + "'removeSelectors':['p'],'rewriteRules':[{'type':'REPLACE','target':'TITLE','pattern':'Neue',"
+                + "'replacement':'Mehr'}]," + scraper + "}";
+        mvc.perform(post("/api/feeds/" + id + "/settings/preview").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(settings)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.before.title").value("Sommerfest"))
+                .andExpect(jsonPath("$.before.content").value(containsString("Ohne Datum")))
+                .andExpect(jsonPath("$.after.content").doesNotExist())
+                .andExpect(jsonPath("$.fullTextRequested").value(false));
+        mvc.perform(put("/api/feeds/" + id + "/settings").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(settings)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customTitle").value("Stadtwerke"))
+                .andExpect(jsonPath("$.paused").value(true))
+                .andExpect(jsonPath("$.rewriteRules[0].replacement").value("Mehr"));
+        mvc.perform(put("/api/feeds/" + id + "/settings").contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{'fetchIntervalMinutes':5," + scraper + "}")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/feeds/" + id + "/reprocess"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.processed").value(3));
+        mvc.perform(get("/api/articles").param("feedId", id))
+                .andExpect(jsonPath("$.items[*].title", hasItem("Mehr Ladesäulen am Markt")))
+                .andExpect(jsonPath("$.items[*].summary", hasItem(nullValue())));
+        mvc.perform(get("/api/feeds/" + id)).andExpect(jsonPath("$.title").value("Stadtwerke"));
     }
 
     // --- Querschnitt -----------------------------------------------------------------------------

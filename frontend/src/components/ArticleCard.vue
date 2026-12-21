@@ -29,6 +29,12 @@
               · {{ relativeDate(article.publishedAt) }}
               <q-tooltip>{{ absoluteDate(article.publishedAt) }}</q-tooltip>
             </span>
+            <span v-if="length" class="text-no-wrap" data-test="article-length">
+              ·
+              <q-icon :name="length.icon" size="14px" style="vertical-align: -2px" />
+              {{ length.label }}
+              <q-tooltip>{{ length.description }}</q-tooltip>
+            </span>
           </div>
         </div>
         <q-btn
@@ -100,8 +106,10 @@ import { computed } from 'vue';
 import type { ArticleListItem } from '@/api/types';
 import { useArticlesStore } from '@/stores/articles';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
+import { useSettingsStore } from '@/stores/settings';
 import { useArticleActions } from '@/composables/useArticleActions';
 import { absoluteDate, relativeDate } from '@/utils/date';
+import { lengthInfo } from '@/utils/length';
 import ArticleContent from './ArticleContent.vue';
 
 const props = defineProps<{ article: ArticleListItem; open: boolean }>();
@@ -109,6 +117,10 @@ const emit = defineEmits<{ toggle: [id: number]; select: [id: number] }>();
 const articles = useArticlesStore();
 const subscriptions = useSubscriptionsStore();
 const actions = useArticleActions();
+const settings = useSettingsStore();
+
+/** Lesezeit neben dem Datum (FA-E.7.2) */
+const length = computed(() => lengthInfo(props.article, settings.settings.showVideoDuration));
 
 const savedTooltip = computed(
   () =>

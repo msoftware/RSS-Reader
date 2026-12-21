@@ -230,3 +230,50 @@ test('Regel anlegen, testen und auf vorhandene Artikel anwenden', async ({ page 
   await expect(page.getByTestId('rule-item')).toHaveCount(2);
   await expect(page.getByTestId('rule-item').nth(1)).toContainText('Neue Artikel: Technik-Blog');
 });
+
+test('Web-Feed mit Vorschau anlegen und Feed-Einstellungen anwenden', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('add-feed').click();
+  await page.getByTestId('add-feed-source').getByText('Webseite ohne Feed').click();
+  await page.getByTestId('add-feed-url').fill(`${FIXTURES}/stadtwerke/`);
+  await page.getByTestId('scraper-item').fill('article.teaser');
+  await page.getByTestId('scraper-title').fill('h2');
+  await page.getByTestId('scraper-link').fill('a');
+  await page.getByTestId('scraper-date').fill('time, .datum');
+  await page.getByTestId('scraper-date-format').fill('dd.MM.yyyy');
+  await page.getByLabel('Zusammenfassung').fill('p.lead');
+  await page.getByTestId('add-feed-preview').click();
+  const preview = page.getByTestId('web-preview');
+  await expect(preview).toContainText('2 von 3 Einträgen vollständig');
+  await expect(preview).toContainText(`${FIXTURES}/stadtwerke/wasser`);
+  await expect(preview).toContainText('Übersprungen, es fehlt: Link');
+  await page.getByTestId('add-feed-submit').click();
+
+  await expect(page).toHaveURL(/\/feed\/\d+$/);
+  await expect(page.getByTestId('view-title')).toContainText('Stadtwerke');
+  await expect(page.locator('.article-item')).toHaveCount(2);
+  await expect(page.getByTestId('article-length').first()).toContainText('1 Min.');
+
+  // Feed-Einstellungen: Umschreib-Regel mit Vorschau, dann auf vorhandene Artikel anwenden
+  await page.locator('.nav-tree').getByText('Stadtwerke').click({ button: 'right' });
+  await page.getByTestId('feed-settings').click();
+  await page.getByTestId('feed-settings-tab-rewrite').click();
+  await page.getByTestId('rewrite-rule-add').click();
+  await page.getByTestId('rewrite-rule-type').click();
+  await page.getByRole('option', { name: 'Text ersetzen' }).click();
+  await page.getByTestId('rewrite-rule-pattern').fill(' ?Anzeige: [^<]*');
+  await page.getByTestId('rewrite-rule-replacement').fill('');
+  await page.getByTestId('feed-settings-preview-btn').click();
+  await expect(page.getByTestId('preview-before')).toContainText('Anzeige: Strom sparen!');
+  await expect(page.getByTestId('preview-after')).toContainText('Vier weitere Ladepunkte.');
+  await expect(page.getByTestId('preview-after')).not.toContainText('Anzeige');
+  await page.getByTestId('feed-settings-reprocess').click();
+  await page.getByRole('button', { name: 'Anwenden', exact: true }).click();
+  await expect(page.getByText('2 Artikel neu verarbeitet')).toBeVisible();
+
+  const web = (await feeds(page)).find((f) => f.title === 'Stadtwerke')!;
+  const response = await page.request.get(`/api/articles?feedId=${web.id}`);
+  const data = (await response.json()) as { items: { summary: string | null }[] };
+  expect(data.items.every((a) => !a.summary?.includes('Anzeige'))).toBe(true);
+  expect(data.items.some((a) => a.summary === 'Vier weitere Ladepunkte.')).toBe(true);
+});

@@ -43,7 +43,10 @@
           </q-icon>
           <span class="text-caption text-grey-8">
             {{ relativeDate(article.publishedAt) }}
-            <q-tooltip>{{ absoluteDate(article.publishedAt) }}</q-tooltip>
+            <q-tooltip>
+              {{ absoluteDate(article.publishedAt)
+              }}<template v-if="length"><br />{{ length.description }}</template>
+            </q-tooltip>
           </span>
         </div>
       </q-item-section>
@@ -58,13 +61,19 @@ import { computed } from 'vue';
 import type { ArticleListItem } from '@/api/types';
 import { useArticlesStore } from '@/stores/articles';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
+import { useSettingsStore } from '@/stores/settings';
 import { absoluteDate, relativeDate } from '@/utils/date';
+import { lengthInfo } from '@/utils/length';
 import ArticleContent from './ArticleContent.vue';
 
 const props = defineProps<{ article: ArticleListItem; open: boolean }>();
 const emit = defineEmits<{ toggle: [id: number] }>();
 const articles = useArticlesStore();
 const subscriptions = useSubscriptionsStore();
+const settings = useSettingsStore();
+
+/** In der kompakten Ansicht nur im Tooltip (FA-E.7.2) */
+const length = computed(() => lengthInfo(props.article, settings.settings.showVideoDuration));
 
 const savedTooltip = computed(
   () =>

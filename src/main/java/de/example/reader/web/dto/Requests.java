@@ -1,5 +1,6 @@
 package de.example.reader.web.dto;
 
+import de.example.reader.process.ScraperConfig;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -13,7 +14,12 @@ public final class Requests {
     private Requests() {
     }
 
-    public record CreateFeed(@NotBlank(message = "Bitte eine Adresse angeben.") String url, Long folderId) {
+    /** Mit {@code scraper} entsteht ein Web-Feed für eine Seite ohne RSS (FA-E.5.1). */
+    public record CreateFeed(@NotBlank(message = "Bitte eine Adresse angeben.") String url, Long folderId,
+                             ScraperConfig scraper) {
+    }
+
+    public record WebPreview(@NotBlank(message = "Bitte eine Adresse angeben.") String url, ScraperConfig scraper) {
     }
 
     public record Name(@NotBlank(message = "Bitte einen Namen angeben.")
