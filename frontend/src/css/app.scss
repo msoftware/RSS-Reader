@@ -40,6 +40,12 @@ body {
   }
 }
 
+// Fehlermeldungen im Dark Mode: $negative (#b00020) hat auf dunklem Grund nur etwa 2,3:1 Kontrast,
+// dieses Rot etwa 6,7:1. Quasar setzt die Textfarbe mit !important.
+.body--dark .text-negative {
+  color: #ff7b72 !important;
+}
+
 .article-title {
   font-weight: 400;
 
