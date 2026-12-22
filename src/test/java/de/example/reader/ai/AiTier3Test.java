@@ -44,6 +44,7 @@ import java.util.regex.Pattern;
 
 import static de.example.reader.ai.AiFeaturesTest.JSON;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Stufe 3 der KI-Erweiterungen (FA-K.9 bis FA-K.13) gegen einen simulierten Anbieter. */
 class AiTier3Test extends IntegrationTest {
@@ -59,6 +60,8 @@ class AiTier3Test extends IntegrationTest {
     EmbeddingService embeddings;
     @Autowired
     TranslationService translations;
+    @Autowired
+    AuthorshipService authorship;
     @Autowired
     AskService asks;
     @Autowired
@@ -152,6 +155,85 @@ class AiTier3Test extends IntegrationTest {
                 .extracting(TranslationService.Translation::cached).isEqualTo(true);
         assertThat(translations.translate(english.getId(), d -> { }).cached()).isTrue();
         assertThat(CHATS).hasSize(1);
+    }
+
+    // --- KI-Einschätzung ---
+
+    private static final String LONG_TEXT = ("In today's rapidly evolving landscape, artificial intelligence is "
+            + "transforming industries across the globe. It is important to note that these changes bring both "
+            + "opportunities and challenges. ").repeat(5);
+
+    /** Artikel mit langem Inhalt; der Anriss fasst nur 600 Zeichen. */
+    private Article longArticle(Feed feed, String title) {
+        Article article = article(feed, title, "Anriss", Instant.now());
+        inTx(() -> {
+            Article a = articleRepository.findById(article.getId()).orElseThrow();
+            a.setContent("<p>" + LONG_TEXT + "</p>");
+            return articleRepository.save(a);
+        });
+        return article;
+    }
+
+    @Test
+    void assessesAuthorshipOnceAndStoresTheResult() {
+        enable(AiFeatures.ALL);
+        Feed feed = feed("https://ai-check.example/feed", "Blog", null);
+        Article article = longArticle(feed, "The future of AI");
+        assertThat(authorship.cached(article.getId())).isEmpty();
+
+        CHAT.set(body -> AiFeaturesTest.chatReply("""
+                ```json
+                {"probability": "82", "summary": "Viele Floskeln, kaum Konkretes.",
+                 "aiSignals": ["Floskeln", "gleichförmige Sätze", "keine Quellen", "zu viel"], "humanSignals": []}
+                ```"""));
+        AuthorshipService.Assessment a = authorship.assess(article.getId());
+        assertThat(a.probability()).isEqualTo(82);
+        assertThat(a.level()).isEqualTo("high");
+        assertThat(a.summary()).isEqualTo("Viele Floskeln, kaum Konkretes.");
+        assertThat(a.aiSignals()).containsExactly("Floskeln", "gleichförmige Sätze", "keine Quellen");
+        assertThat(a.humanSignals()).isEmpty();
+        assertThat(a.words()).isGreaterThan(AuthorshipService.MIN_WORDS);
+        assertThat(a.excerptOnly()).isFalse();
+        assertThat(a.cached()).isFalse();
+        JsonNode request = CHATS.getFirst();
+        assertThat(request.path("response_format").path("type").asString()).isEqualTo("json_object");
+        assertThat(userPrompt(request)).contains("<article>", "Titel: The future of AI", "Quelle: Blog");
+
+        assertThat(authorship.cached(article.getId())).get()
+                .extracting(AuthorshipService.Assessment::probability).isEqualTo(82);
+        assertThat(authorship.assess(article.getId()).cached()).isTrue();
+        assertThat(CHATS).hasSize(1);
+    }
+
+    @Test
+    void authorshipNeedsEnoughTextAndAValidAnswer() {
+        enable(AiFeatures.ALL);
+        Feed feed = feed("https://ai-check2.example/feed", "Blog", null);
+        Article shortOne = article(feed, "Kurz", "Nur ein paar Wörter.", Instant.now());
+        assertThatThrownBy(() -> authorship.assess(shortOne.getId()))
+                .hasMessageContaining("zu wenig Text")
+                .hasMessageContaining("mindestens 80");
+        assertThat(CHATS).isEmpty();
+
+        Article article = longArticle(feed, "Lang");
+        CHAT.set(body -> AiFeaturesTest.chatReply("Ich denke, eher KI."));
+        assertThatThrownBy(() -> authorship.assess(article.getId()))
+                .isInstanceOf(AiException.class)
+                .hasMessageContaining("keine gültige Einschätzung");
+        assertThat(CHATS).as("einmal wiederholt").hasSize(2);
+
+        enable(new AiFeatures(true, true, true, true, true, true, true));
+        assertThatThrownBy(() -> authorship.assess(article.getId()))
+                .hasMessageContaining("ausgeschaltet");
+    }
+
+    @Test
+    void authorshipLevels() {
+        assertThat(AuthorshipService.level(0)).isEqualTo("low");
+        assertThat(AuthorshipService.level(34)).isEqualTo("low");
+        assertThat(AuthorshipService.level(35)).isEqualTo("unclear");
+        assertThat(AuthorshipService.level(65)).isEqualTo("unclear");
+        assertThat(AuthorshipService.level(66)).isEqualTo("high");
     }
 
     // --- FA-K.10 Fragen ---

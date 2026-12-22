@@ -431,6 +431,7 @@ test('KI Stufe 3: KI-Bedingung, Übersetzen, Vorlesen und Frage stellen', async 
         ask: true,
         filterRules: true,
         readAloud: true,
+        authorship: true,
       },
     },
   });
@@ -476,6 +477,16 @@ test('KI Stufe 3: KI-Bedingung, Übersetzen, Vorlesen und Frage stellen', async 
   await expect(coffee.getByText('fast and quiet')).toHaveCount(0);
   await coffee.getByTestId('ai-show-original').click();
   await expect(coffee.locator('.article-content')).toContainText('fast and quiet');
+
+  // KI-Einschätzung auf Knopfdruck, mit Begründung und Hinweis auf die Unsicherheit
+  await coffee.getByTestId('ai-authorship').click();
+  const assessment = coffee.getByTestId('ai-authorship-result');
+  await expect(assessment.getByTestId('ai-authorship-level')).toContainText('Eher KI · 72 %');
+  await expect(assessment).toContainText('Glatter Aufbau mit wenig konkreten Details.');
+  await expect(assessment).toContainText('gleichförmige Sätze');
+  await expect(assessment).toContainText('konkrete Messwerte');
+  await expect(assessment).toContainText('Solche Einschätzungen sind unsicher');
+  await expect(coffee.getByTestId('ai-authorship')).toHaveCount(0);
 
   // Frage an die eigenen Artikel mit nummerierter Quelle (FA-K.10)
   const list = (await (await page.request.get('/api/articles?size=100')).json()) as {

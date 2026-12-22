@@ -1,7 +1,7 @@
 import { defineStore, acceptHMRUpdate } from 'pinia';
 import { computed, ref } from 'vue';
 import { api, beaconSignals, streamSummary, streamTranslation } from '@/api/api';
-import type { AiFeatureKey, AiStatus, ReadingSignalType } from '@/api/types';
+import type { AiFeatureKey, AiStatus, AuthorshipAssessment, ReadingSignalType } from '@/api/types';
 import { createMarkReadQueue, type MarkReadQueue } from '@/composables/useMarkReadOnScroll';
 
 /** Zusammenfassung eines Artikels (FA-K.3), während des Streamens wachsend. */
@@ -30,6 +30,13 @@ export interface TranslationState {
   truncated: boolean;
   /** Übersetzung statt Original anzeigen */
   shown: boolean;
+}
+
+/** KI-Einschätzung eines Artikels */
+export interface AuthorshipState {
+  result: AuthorshipAssessment | null;
+  loading: boolean;
+  error: string | null;
 }
 
 const HIDDEN: AiFeatureState = { shown: false, available: false, reason: null };
@@ -225,6 +232,42 @@ export const useAiStore = defineStore('ai', () => {
     signalQueue(type).add(id);
   }
 
+  /** KI-Einschätzung je Artikel; nur auf Knopfdruck, gespeicherte erscheinen sofort */
+  const authorships = ref<Record<number, AuthorshipState>>({});
+  const authorshipChecked = new Set<number>();
+
+  async function loadCachedAuthorship(id: number) {
+    if (!feature('authorship').shown || authorshipChecked.has(id) || authorships.value[id]) {
+      return;
+    }
+    authorshipChecked.add(id);
+    try {
+      const cached = await api.cachedAuthorship(id);
+      if (cached && !authorships.value[id]) {
+        authorships.value[id] = { result: cached, loading: false, error: null };
+      }
+    } catch {
+      // Ohne gespeicherte Einschätzung bleibt der Knopf
+    }
+  }
+
+  async function assessAuthorship(id: number) {
+    const current = authorships.value[id];
+    if (!feature('authorship').available || current?.loading || current?.result) {
+      return;
+    }
+    authorships.value[id] = { result: null, loading: true, error: null };
+    const state = authorships.value[id];
+    try {
+      state.result = await api.assessAuthorship(id);
+    } catch (error) {
+      state.error = (error as Error).message;
+    } finally {
+      state.loading = false;
+      void load();
+    }
+  }
+
   return {
     status,
     enabled,
@@ -237,6 +280,9 @@ export const useAiStore = defineStore('ai', () => {
     loadCachedTranslation,
     translate,
     showOriginal,
+    authorships,
+    loadCachedAuthorship,
+    assessAuthorship,
     signal,
   };
 });

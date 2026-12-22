@@ -92,6 +92,23 @@
             : (translationFeature.reason ?? `Aus dem ${languageName} übersetzen`)
         }}</q-tooltip>
       </div>
+      <div v-if="authorshipButtonShown">
+        <q-btn
+          flat
+          dense
+          no-caps
+          icon="psychology_alt"
+          label="KI-Text prüfen"
+          :loading="authorship?.loading"
+          :disable="!authorshipFeature.available"
+          data-test="ai-authorship"
+          @click.stop="ai.assessAuthorship(article.id)"
+        />
+        <q-tooltip>{{
+          authorshipFeature.reason ??
+          'Einschätzen, wie wahrscheinlich eine KI den Text geschrieben hat'
+        }}</q-tooltip>
+      </div>
       <q-btn
         v-if="readAloudShown"
         flat
@@ -221,6 +238,54 @@
         </div>
       </template>
     </div>
+    <div
+      v-if="authorship?.result || authorship?.error"
+      class="ai-authorship q-pa-sm q-mb-sm rounded-borders"
+      data-test="ai-authorship-result"
+    >
+      <div v-if="authorship.error" class="text-negative">{{ authorship.error }}</div>
+      <template v-else-if="authorship.result">
+        <div class="row items-center q-gutter-sm">
+          <q-chip
+            dense
+            square
+            :color="AUTHORSHIP_LEVELS[authorship.result.level].color"
+            text-color="white"
+            icon="psychology_alt"
+            class="q-ml-none"
+            data-test="ai-authorship-level"
+          >
+            {{ AUTHORSHIP_LEVELS[authorship.result.level].label }} ·
+            {{ authorship.result.probability }} %
+          </q-chip>
+          <span v-if="authorship.result.summary">{{ authorship.result.summary }}</span>
+        </div>
+        <div
+          v-if="authorship.result.aiSignals.length || authorship.result.humanSignals.length"
+          class="row q-col-gutter-md q-mt-xs text-body2"
+        >
+          <div v-if="authorship.result.aiSignals.length" class="col-12 col-sm-6">
+            <div class="text-caption text-grey-8">Spricht für KI</div>
+            <ul class="q-my-none q-pl-md">
+              <li v-for="(s, i) in authorship.result.aiSignals" :key="i">{{ s }}</li>
+            </ul>
+          </div>
+          <div v-if="authorship.result.humanSignals.length" class="col-12 col-sm-6">
+            <div class="text-caption text-grey-8">Spricht für einen Menschen</div>
+            <ul class="q-my-none q-pl-md">
+              <li v-for="(s, i) in authorship.result.humanSignals" :key="i">{{ s }}</li>
+            </ul>
+          </div>
+        </div>
+        <div class="text-caption text-grey-8 q-mt-xs">
+          Einschätzung von {{ authorship.result.model }} anhand von
+          {{ authorship.result.words.toLocaleString('de-DE') }} Wörtern{{
+            authorship.result.excerptOnly ? ' (nur der Anriss aus dem Feed)' : ''
+          }}. Solche Einschätzungen sind unsicher: Auch Menschen schreiben formelhaft, und KI-Texte
+          werden oft überarbeitet.
+        </div>
+      </template>
+    </div>
     <div v-if="article.cluster?.sources.length" class="text-caption text-grey-8 q-mb-sm">
       Dieselbe Meldung auch bei:
       <template v-for="(source, i) in article.cluster.sources" :key="source.id">
@@ -337,6 +402,27 @@ async function toggleTranscript() {
 
 // Übersetzung (FA-K.12): nur bei erkannter fremder Sprache
 const translationFeature = computed(() => ai.feature('translation'));
+const authorshipFeature = computed(() => ai.feature('authorship'));
+const authorship = computed(() => ai.authorships[props.article.id]);
+/** Videos haben nur eine Beschreibung; dafür gibt es keine sinnvolle Einschätzung */
+const authorshipButtonShown = computed(
+  () => authorshipFeature.value.shown && !videoMode.value && !authorship.value?.result,
+);
+const AUTHORSHIP_LEVELS = {
+  low: { label: 'Eher von Menschen', color: 'positive' },
+  unclear: { label: 'Unklar', color: 'grey-7' },
+  high: { label: 'Eher KI', color: 'deep-orange-8' },
+} as const;
+
+watch(
+  () => [props.article.id, authorshipFeature.value.shown] as const,
+  ([id, shown]) => {
+    if (shown) {
+      void ai.loadCachedAuthorship(id);
+    }
+  },
+  { immediate: true },
+);
 const translation = computed(() => ai.translations[props.article.id]);
 const outputLanguage = computed(() => ai.status?.outputLanguage ?? null);
 const canTranslate = computed(() => {
@@ -446,6 +532,10 @@ function removePage() {
 </script>
 
 <style scoped>
+.ai-authorship {
+  background: rgba(127, 127, 127, 0.08);
+  border-left: 3px solid #9a9996;
+}
 .ai-translation {
   background: rgba(38, 162, 105, 0.06);
   border-left: 3px solid #26a269;

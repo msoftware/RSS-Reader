@@ -39,6 +39,7 @@ function status(overrides: Partial<AiStatus> = {}): AiStatus {
       translation: { enabled: true, reason: null },
       readAloud: { enabled: true, reason: null },
       videoSummaries: off,
+      authorship: off,
     },
     restartRequired: false,
     embeddings: { done: 0, total: 0, running: false, error: null },

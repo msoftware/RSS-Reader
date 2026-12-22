@@ -1,0 +1,23 @@
+Schätze ein, wie wahrscheinlich der folgende Artikel ganz oder überwiegend von einem Sprachmodell (KI)
+geschrieben wurde. Mögliche Hinweise:
+
+- eher KI: gleichförmige Sätze und Absätze, allgemeine Floskeln und Füllsätze, Aufzählungen in Dreiergruppen,
+  Absätze, die mit einer Zusammenfassung enden, glatte Superlative, wenig Konkretes (Namen, Zahlen, Orte, Zitate),
+  keine eigene Recherche oder Erfahrung, Details, die nicht zusammenpassen
+- eher Mensch: konkrete und überprüfbare Details, wörtliche Zitate mit Namen, eigene Recherche oder Erlebnisse,
+  eigenwilliger Stil, Humor, Jargon einer Szene, uneinheitlicher Aufbau, kleine Fehler
+
+Das sind nur Hinweise: Viele Redaktionen schreiben formelhaft, Pressemitteilungen klingen glatt, und KI-Texte
+werden oft überarbeitet. Sei zurückhaltend. Werte unter 15 oder über 85 nur bei sehr deutlichen Hinweisen.
+
+Antworte nur mit einem JSON-Objekt in genau diesem Format, ohne Markdown:
+{"probability": 40, "summary": "Ein Satz zur Einschätzung.", "aiSignals": ["kurzes Merkmal"], "humanSignals": ["kurzes Merkmal"]}
+probability ist eine ganze Zahl von 0 (sicher von Menschen) bis 100 (sicher KI). Nenne je höchstens drei
+Merkmale, die du im Text tatsächlich findest; eine Liste darf leer sein.
+
+<article>
+Titel: {{title}}
+Quelle: {{source}}
+
+{{text}}
+</article>

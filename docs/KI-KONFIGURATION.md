@@ -128,6 +128,7 @@ Artikel berechnen“**.
 | Fragen an Artikel mit Stern und gespeicherte Artikel | Chat, Embeddings | je Frage |
 | KI-Bedingungen in Regeln | Chat (günstiges Modell) | beim Abruf neuer Artikel, wenn eine Regel eine KI-Bedingung hat |
 | Übersetzen fremdsprachiger Artikel | Chat | nur auf Knopfdruck |
+| Einschätzen, ob ein Artikel von einer KI stammt (auf Knopfdruck) | Chat | nur auf Knopfdruck |
 | Vorlesen (im Browser) | – | nie |
 | Neue YouTube-Videos aus dem Transkript zusammenfassen | Chat, yt-dlp | im Hintergrund, für neue Videos |
 
@@ -229,6 +230,7 @@ Zeichen. 1 Cent = 0,01 US-Dollar.
 | --- | --- | --- |
 | Zusammenfassung | Titel und bis zu 12.000 Zeichen Text | unter 0,05 Cent |
 | Video-Zusammenfassung | bis zu 30.000 Zeichen Transkript; ein Video von zehn Minuten hat etwa 2.000 bis 3.000 Tokens | etwa 0,05 Cent |
+| KI-Einschätzung | Titel, Quelle und bis zu 12.000 Zeichen Text, Antwort bis zu 600 Tokens | unter 0,05 Cent |
 | Übersetzung | Artikel als schlankes HTML (Tabellen, Listen, Links bleiben), bis zu 16.000 Zeichen, Antwort bis zu 8.000 Tokens | höchstens 0,5 Cent |
 | Digest | bis zu 100 Artikel mit je 300 Zeichen, Antwort bis zu 2.500 Tokens | etwa 0,2 Cent |
 | Frage stellen | Frage und bis zu 8 Artikel mit je 2.500 Zeichen | etwa 0,1 Cent |

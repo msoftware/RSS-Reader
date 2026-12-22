@@ -45,8 +45,8 @@ Das Wichtigste in Kürze:
   Push-Nachricht aufs Handy schicken.
 - **Optionale KI-Funktionen**: Zusammenfassungen, Bündeln derselben Meldung aus mehreren Quellen,
   Suche nach Bedeutung, Digest, Sortierung „Wichtig für dich“, Fragen an die eigenen Artikel,
-  Regeln in normaler Sprache, Übersetzen, Vorlesen und Zusammenfassungen neuer YouTube-Videos aus
-  ihrem Transkript.
+  Regeln in normaler Sprache, Übersetzen, Vorlesen, eine Einschätzung, ob ein Artikel von einer KI
+  stammt, und Zusammenfassungen neuer YouTube-Videos aus ihrem Transkript.
 
 Der Reader ist für **eine Person auf dem eigenen Rechner** gedacht. Es gibt keine Anmeldung. Deshalb
 ist er standardmäßig nur auf diesem Rechner erreichbar (siehe [Abschnitt 16](#16-häufige-fragen-und-probleme)).
@@ -707,6 +707,27 @@ bleiben erhalten; Bilder siehst du nur im Original.
 Der Reader erkennt Deutsch, Englisch, Französisch, Spanisch, Italienisch, Niederländisch,
 Portugiesisch, Polnisch, Schwedisch und Dänisch. Bei sehr kurzen Texten ist er unsicher und zeigt den
 Knopf nicht. Sehr lange Artikel werden nur am Anfang übersetzt; ein Hinweis sagt das.
+
+### Von einer KI geschrieben?
+
+**„KI-Text prüfen“** am aufgeklappten Artikel lässt dein Chat-Modell einschätzen, wie wahrscheinlich der
+Text ganz oder überwiegend von einer KI stammt. Du siehst:
+
+- ein farbiges Kennzeichen mit der Wahrscheinlichkeit: **„Eher von Menschen“** (grün, unter 35 %),
+  **„Unklar“** (grau, 35 bis 65 %) oder **„Eher KI“** (orange, über 65 %),
+- einen Satz zur Einschätzung und bis zu drei Merkmale, die für eine KI oder einen Menschen sprechen,
+- worauf die Einschätzung beruht: das Modell, die Zahl der Wörter und ob nur der Anriss aus dem Feed
+  vorlag.
+
+**Verlass dich nicht darauf.** Ob ein Text von einer KI stammt, lässt sich nicht sicher erkennen, auch
+nicht mit spezialisierten Werkzeugen. Viele Redaktionen und Pressestellen schreiben formelhaft, und
+KI-Texte werden oft von Menschen überarbeitet. Nimm das Ergebnis als Hinweis, bei dem sich ein zweiter
+Blick lohnt, nicht als Urteil. Am aussagekräftigsten sind die genannten Merkmale.
+
+Für Texte unter 80 Wörtern gibt es keine Einschätzung. Liefert der Feed nur einen Anriss, schalte in den
+Feed-Einstellungen **„Volltext laden“** ein. Die Einschätzung wird gespeichert; bei YouTube-Videos gibt es
+den Knopf nicht. Einschalten lässt sich die Funktion in den KI-Einstellungen mit **„Einschätzen, ob ein
+Artikel von einer KI stammt“**.
 
 ### Vorlesen
 

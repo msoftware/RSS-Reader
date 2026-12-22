@@ -7,6 +7,7 @@ import type {
   AiSummary,
   AiTranslation,
   AskSource,
+  AuthorshipAssessment,
   RankingStatus,
   ReadingSignalType,
   AiTestResult,
@@ -210,6 +211,16 @@ export const api = {
     http
       .get<AiTranslation | ''>(`/ai/articles/${id}/translation`)
       .then((r) => (r.status === 204 || !r.data ? null : r.data)),
+  /** Gespeicherte KI-Einschätzung ohne neuen Aufruf; null, wenn es keine gibt */
+  cachedAuthorship: (id: number) =>
+    http
+      .get<AuthorshipAssessment | ''>(`/ai/articles/${id}/authorship`)
+      .then((r) => (r.status === 204 || !r.data ? null : r.data)),
+  /** Schätzt ein, wie wahrscheinlich der Artikel von einer KI geschrieben wurde */
+  assessAuthorship: (id: number) =>
+    http
+      .post<AuthorshipAssessment>(`/ai/articles/${id}/authorship`, null, { timeout: AI_TIMEOUT })
+      .then((r) => r.data),
   /** Lesesignale für „Wichtig für dich“ (FA-K.9) */
   sendSignals: (signals: { articleId: number; type: ReadingSignalType }[]) =>
     http.post<{ recorded: number }>('/ai/signals', { signals }).then((r) => r.data),

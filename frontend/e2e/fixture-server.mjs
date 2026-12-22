@@ -120,7 +120,16 @@ function aiResponse(path, body, res) {
     const prompt = body.messages?.[1]?.content ?? '';
     if (body.response_format?.type === 'json_object') {
       // KI-Bedingung (FA-E.2.8): getroffen sind Artikel mit „Anzeige“ im Titel
-      const content = prompt.includes('<condition>') ? filterFor(prompt) : digestFor(body);
+      const content = prompt.startsWith('Schätze ein')
+        ? JSON.stringify({
+            probability: 72,
+            summary: 'Glatter Aufbau mit wenig konkreten Details.',
+            aiSignals: ['gleichförmige Sätze'],
+            humanSignals: ['konkrete Messwerte'],
+          })
+        : prompt.includes('<condition>')
+          ? filterFor(prompt)
+          : digestFor(body);
       return json(res, { choices: [{ message: { content } }] });
     }
     if (!body.stream) {
@@ -229,7 +238,10 @@ const routes = {
         'New coffee machine tested',
         'We have tested the new coffee machine for two weeks, and it is one of the best that we have used. ' +
           'The machine is fast and quiet, and the coffee it makes is very good. It is also easy to clean, ' +
-          'which is something that many of our readers have asked about.',
+          'which is something that many of our readers have asked about. The water tank holds almost two ' +
+          'litres, so you do not have to refill it every morning, and the milk system can be taken apart in ' +
+          'a few seconds. We also liked the small display, which shows the temperature and the grind size ' +
+          'without any menus. The price is high, but the build quality justifies it in our opinion.',
         hoursAgo(3),
       ],
       ['Anzeige: Kaffee im Abo', 'Jetzt bestellen und sparen.', hoursAgo(5)],

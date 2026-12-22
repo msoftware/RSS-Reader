@@ -428,9 +428,27 @@ export type AiFeatureKey =
   | 'filterRules'
   | 'translation'
   | 'readAloud'
-  | 'videoSummaries';
+  | 'videoSummaries'
+  | 'authorship';
 
 export type AiFeatures = Record<AiFeatureKey, boolean>;
+
+/** Einschätzung, wie wahrscheinlich ein Artikel von einer KI geschrieben wurde */
+export interface AuthorshipAssessment {
+  /** 0 (sicher Mensch) bis 100 (sicher KI) */
+  probability: number;
+  level: 'low' | 'unclear' | 'high';
+  summary: string;
+  aiSignals: string[];
+  humanSignals: string[];
+  /** Wörter, auf denen die Einschätzung beruht */
+  words: number;
+  /** Nur der Anrisstext aus dem Feed lag vor */
+  excerptOnly: boolean;
+  model: string;
+  createdAt: string;
+  cached: boolean;
+}
 
 /** KI-Einstellungen; die Schlüssel selbst kommen nie zurück, nur ob einer gesetzt ist */
 export interface AiSettings {

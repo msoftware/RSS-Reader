@@ -370,6 +370,11 @@ const FEATURES: { key: AiFeatureKey; label: string; vector: boolean }[] = [
   { key: 'ask', label: 'Fragen an Artikel mit Stern und gespeicherte Artikel', vector: false },
   { key: 'filterRules', label: 'KI-Bedingungen in Regeln', vector: false },
   { key: 'translation', label: 'Übersetzen fremdsprachiger Artikel', vector: false },
+  {
+    key: 'authorship',
+    label: 'Einschätzen, ob ein Artikel von einer KI stammt (auf Knopfdruck)',
+    vector: false,
+  },
   { key: 'readAloud', label: 'Vorlesen (im Browser)', vector: false },
   {
     key: 'videoSummaries',
@@ -410,6 +415,7 @@ const form = ref<AiSettingsUpdate>({
     translation: false,
     readAloud: false,
     videoSummaries: false,
+    authorship: false,
   },
 });
 /** Warum Video-Zusammenfassungen nicht laufen, z. B. weil yt-dlp fehlt */

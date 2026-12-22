@@ -151,6 +151,8 @@ wird erst nach einem **Neustart** wirksam. Danach jede Funktion einzeln einschal
   günstige Modell prüft neue Artikel, höchstens 20 je Anfrage.
 - **Übersetzen** an Artikeln in einer anderen Sprache als der Ausgabesprache, gespeichert wie die
   Zusammenfassung.
+- **KI-Einschätzung** auf Knopfdruck: wie wahrscheinlich ein Artikel von einer KI stammt, mit Merkmalen
+  dafür und dagegen und dem Hinweis, dass das unsicher ist.
 - **Vorlesen** über die Stimmen des Browsers, auch ohne Endpunkt.
 - **YouTube-Videos zusammenfassen**: Für neue Videos aus YouTube-Abos holt die App im Hintergrund das
   Transkript (die Untertitel) und fasst es mit dem Chat-Modell zusammen. Die Kernpunkte stehen in der

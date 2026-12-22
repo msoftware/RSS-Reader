@@ -7,6 +7,7 @@ import de.example.reader.ai.AiSettings;
 import de.example.reader.ai.AiSettingsService;
 import de.example.reader.ai.AiSettingsUpdate;
 import de.example.reader.ai.AskService;
+import de.example.reader.ai.AuthorshipService;
 import de.example.reader.ai.DigestService;
 import de.example.reader.ai.EmbeddingService;
 import de.example.reader.ai.LanguageGuess;
@@ -90,6 +91,7 @@ public class AiController {
     private final SignalService signals;
     private final RankingService ranking;
     private final VideoSummaryService videos;
+    private final AuthorshipService authorship;
     private final VectorIndex index;
     private final Prompts prompts;
     private final JsonMapper jsonMapper;
@@ -98,8 +100,8 @@ public class AiController {
     public AiController(AiSettingsService settings, AiGateway gateway, EmbeddingService embeddings,
                         SummaryService summaries, RelatedService related, DigestService digests,
                         TranslationService translations, AskService asks, SignalService signals,
-                        RankingService ranking, VideoSummaryService videos, VectorIndex index, Prompts prompts,
-                        JsonMapper jsonMapper) {
+                        RankingService ranking, VideoSummaryService videos, AuthorshipService authorship,
+                        VectorIndex index, Prompts prompts, JsonMapper jsonMapper) {
         this.settings = settings;
         this.gateway = gateway;
         this.embeddings = embeddings;
@@ -111,6 +113,7 @@ public class AiController {
         this.signals = signals;
         this.ranking = ranking;
         this.videos = videos;
+        this.authorship = authorship;
         this.index = index;
         this.prompts = prompts;
         this.jsonMapper = jsonMapper;
@@ -158,6 +161,7 @@ public class AiController {
         features.put("ask", chatFeature(f.ask(), availability, "Fragen"));
         features.put("filterRules", chatFeature(f.filterRules(), availability, "KI-Bedingungen"));
         features.put("translation", chatFeature(f.translation(), availability, "Die Übersetzung"));
+        features.put("authorship", chatFeature(f.authorship(), availability, "Die KI-Einschätzung"));
         // Vorlesen läuft im Browser und braucht keinen Anbieter (FA-K.13)
         features.put("readAloud", new AiStatusDto.Feature(f.readAloud(),
                 f.readAloud() ? null : "Vorlesen: in den KI-Einstellungen ausgeschaltet."));
@@ -302,6 +306,18 @@ public class AiController {
     @GetMapping("/articles/{id}/similar")
     public List<RelatedService.SimilarArticle> similar(@PathVariable Long id) {
         return related.similar(id);
+    }
+
+    /** Gespeicherte KI-Einschätzung ohne Aufruf beim Anbieter; 204, wenn es keine gibt. */
+    @GetMapping("/articles/{id}/authorship")
+    public ResponseEntity<AuthorshipService.Assessment> cachedAuthorship(@PathVariable Long id) {
+        return authorship.cached(id).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** Schätzt ein, wie wahrscheinlich der Artikel von einer KI geschrieben wurde. */
+    @PostMapping("/articles/{id}/authorship")
+    public AuthorshipService.Assessment assessAuthorship(@PathVariable Long id) {
+        return authorship.assess(id);
     }
 
     @GetMapping("/articles/{id}/folder-suggestions")

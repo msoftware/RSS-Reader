@@ -533,6 +533,26 @@ und Werbung bestehen; im aufgeklappten Artikel steht sie oben als „Video-Zusam
 lässt sich aufklappen. Bei YouTube-Artikeln ersetzt „Video zusammenfassen“ den Knopf „Zusammenfassen“, der
 nur die Beschreibung hätte. Die Aufrufe zählen zum Tageslimit.
 
+## KI-Einschätzung
+
+Ob ein Artikel von einer KI geschrieben wurde, schätzt das Chat-Modell auf Knopfdruck ein (Schalter
+`authorship`, aus). Verlässlich ist das nicht; spezialisierte Detektoren sind es auch nicht, und ein
+eigener Detektor (Perplexität, Stilmerkmale) wäre ohne Zugriff auf Token-Wahrscheinlichkeiten nicht
+besser. Deshalb:
+
+- **Nur auf Knopfdruck**, nicht im Hintergrund für jeden Artikel: Das spart Kosten und Tageslimit, und
+  eine Zahl in der Liste würde verlässlicher wirken, als sie ist.
+- **Begründung statt nur Zahl**: Das Modell nennt bis zu drei Merkmale dafür und dagegen. Die Oberfläche
+  zeigt drei Stufen (unter 35 %, 35 bis 65 %, über 65 %), die Zahl, Modell und Textgrundlage und
+  immer den Hinweis, dass die Einschätzung unsicher ist.
+- **Zurückhaltung im Prompt**: Werte unter 15 oder über 85 nur bei sehr deutlichen Hinweisen; formelhafte
+  Redaktionstexte und Pressemitteilungen werden ausdrücklich genannt.
+- **Mindestens 80 Wörter**, sonst kein Aufruf. Bei Videos fehlt der Knopf, weil nur die Beschreibung
+  vorliegt.
+
+Die Antwort ist JSON (`response_format: json_object`, nicht gestreamt); ist sie ungültig, wird einmal
+wiederholt. Gespeichert wird wie bei FA-K.3 (`ai_result`, Art `AUTHORSHIP`) als bereinigtes JSON.
+
 ## Reasoning-Modelle
 
 Reasoning-Modelle (z. B. `nvidia/nemotron-3.5-lightning`) denken vor der Antwort nach, und diese Tokens
