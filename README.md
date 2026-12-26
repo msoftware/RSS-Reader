@@ -102,7 +102,8 @@ melden neue Artikel auch direkt über ihr Kontextmenü („Bei neuen Artikeln be
 
 - **YouTube:** Im Dialog „Abo hinzufügen“ die Adresse eines Kanals (`/@name`, `/channel/UC…`), einer
   Playlist oder eines Videos eingeben; die App abonniert den Feed des Kanals bzw. der Playlist (die
-  15 neuesten Videos). „Shorts weglassen“ nimmt den Kanal-Feed ohne Shorts.
+  15 neuesten Videos). „Shorts weglassen“ nimmt den Kanal-Feed ohne Shorts. „Abspielen“ am
+  aufgeklappten Video zeigt den YouTube-Player (youtube-nocookie.com) direkt im Reader.
 - **Webseite ohne Feed:** Im Dialog „Abo hinzufügen“ die Quelle „Webseite ohne Feed“ wählen und
   CSS-Selektoren für Eintrag, Titel und Link angeben (optional Datum, Zusammenfassung, Bild).
   „Vorschau“ zeigt die ersten zehn Einträge. JavaScript auf der Seite wird nicht ausgeführt.

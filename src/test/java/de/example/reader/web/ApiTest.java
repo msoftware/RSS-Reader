@@ -418,6 +418,8 @@ class ApiTest extends IntegrationTest {
     void setsSecurityHeadersAndRejectsForeignOrigins() throws Exception {
         mvc.perform(get("/api/settings"))
                 .andExpect(header().string("Content-Security-Policy", containsString("script-src 'self'")))
+                .andExpect(header().string("Content-Security-Policy",
+                        containsString("frame-src https://www.youtube-nocookie.com;")))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"));
         mvc.perform(put("/api/settings").header("Origin", "https://evil.example.com").header("Host", "localhost:8080")
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))

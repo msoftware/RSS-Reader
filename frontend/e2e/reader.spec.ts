@@ -551,6 +551,23 @@ test('YouTube: Video-Zusammenfassung aus dem Transkript', async ({ page }) => {
   await expect(summary).toContainText('(aus dem Transkript)');
   await expect(summary.locator('strong')).toHaveText('leise');
   await expect(video.getByTestId('ai-summarize')).toHaveCount(0);
+
+  // Abspielen im Reader: der Player lädt erst auf Klick, ohne Cookies; YouTube selbst bleibt im Test außen vor
+  await page.route('https://www.youtube-nocookie.com/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>Player</p>' }),
+  );
+  await expect(video.getByTestId('video-player')).toHaveCount(0);
+  await video.getByTestId('video-play').click();
+  await expect(video.getByTestId('video-player').locator('iframe')).toHaveAttribute(
+    'src',
+    'https://www.youtube-nocookie.com/embed/coffee00001?autoplay=1&rel=0&playsinline=1',
+  );
+  await expect(
+    video.getByTestId('video-player').frameLocator('iframe').getByText('Player'),
+  ).toBeVisible();
+  await expect(video.getByTestId('video-play')).toContainText('Video schließen');
+  await video.getByTestId('video-play').click();
+  await expect(video.getByTestId('video-player')).toHaveCount(0);
   await video.getByTestId('video-transcript').click();
   await expect(video.getByTestId('video-transcript-text')).toContainText(
     'today we test a coffee machine it is fast and quiet',

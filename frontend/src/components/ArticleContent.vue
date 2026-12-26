@@ -39,6 +39,20 @@
         />
         <q-tooltip>{{ summaryFeature.reason ?? 'Kernpunkte mit KI zusammenfassen (z)' }}</q-tooltip>
       </div>
+      <div v-if="embedUrl">
+        <q-btn
+          flat
+          dense
+          no-caps
+          :icon="playing ? 'stop_circle' : 'play_circle'"
+          :label="playing ? 'Video schließen' : 'Abspielen'"
+          data-test="video-play"
+          @click.stop="togglePlayer()"
+        />
+        <q-tooltip>{{
+          playing ? 'Player schließen' : 'Video hier abspielen (lädt den Player von YouTube)'
+        }}</q-tooltip>
+      </div>
       <div v-if="videoMode && !video?.summary">
         <q-btn
           flat
@@ -183,6 +197,16 @@
       <template #avatar><q-icon name="warning" color="orange-9" /></template>
       Die Seite ließ sich beim Speichern nicht laden. „Erneut laden“ versucht es noch einmal.
     </q-banner>
+    <div v-if="playing && embedUrl" class="video-player q-mb-sm" data-test="video-player">
+      <iframe
+        :src="embedUrl"
+        :title="`Video: ${article.title}`"
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allowfullscreen
+        referrerpolicy="strict-origin-when-cross-origin"
+        sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
+      ></iframe>
+    </div>
     <AiSummary
       v-if="videoState"
       :state="videoState"
@@ -328,6 +352,7 @@ import SimilarArticles from '@/components/SimilarArticles.vue';
 import { useReadAloud } from '@/composables/useReadAloud';
 import { htmlToSpeechText } from '@/utils/speech';
 import { splitTranslation } from '@/utils/translation';
+import { playingVideoArticleId, youtubeEmbedUrl } from '@/utils/youtube';
 
 const props = defineProps<{ article: ArticleListItem }>();
 const articles = useArticlesStore();
@@ -346,6 +371,25 @@ const videoFeature = computed(() => ai.feature('videoSummaries'));
 const video = computed(() => detail.value?.video ?? null);
 const videoMode = computed(() => !!video.value && videoFeature.value.shown);
 const videoBusy = ref(false);
+
+// Eingebetteter Player: erst auf Klick, damit beim Lesen keine Anfrage an YouTube geht
+const embedUrl = computed(() => youtubeEmbedUrl(video.value?.videoId));
+const playing = computed(() => playingVideoArticleId.value === props.article.id);
+
+function togglePlayer() {
+  if (playing.value) {
+    playingVideoArticleId.value = null;
+    return;
+  }
+  playingVideoArticleId.value = props.article.id;
+  articles.openedOriginal(props.article.id);
+}
+
+onBeforeUnmount(() => {
+  if (playing.value) {
+    playingVideoArticleId.value = null;
+  }
+});
 const videoError = ref<string | null>(null);
 const videoState = computed<SummaryState | null>(() => {
   const v = video.value;
@@ -532,6 +576,22 @@ function removePage() {
 </script>
 
 <style scoped>
+.video-player {
+  position: relative;
+  width: 100%;
+  max-width: 960px;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.video-player iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
 .ai-authorship {
   background: rgba(127, 127, 127, 0.08);
   border-left: 3px solid #9a9996;

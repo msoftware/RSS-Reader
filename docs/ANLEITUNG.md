@@ -169,6 +169,16 @@ Gut zu wissen:
   Werbung für Sponsoren und Hashtags. Mit den Video-Zusammenfassungen steht stattdessen der Inhalt des
   Videos in der Liste.
 
+**Videos im Reader ansehen:** Am aufgeklappten Video-Artikel startet **„Abspielen“** den YouTube-Player
+direkt in der Liste; **„Video schließen“** beendet ihn. Es läuft immer nur ein Video: Startest du ein
+anderes oder klappst den Artikel zu, endet das vorige. Vollbild geht über den Knopf im Player. Das Video
+zählt dann wie ein geöffnetes Original, also als gelesen und als Interesse für „Wichtig für dich“.
+
+Der Player kommt von `youtube-nocookie.com`, der Variante ohne Werbe-Cookies. YouTube erfährt erst etwas,
+wenn du auf „Abspielen“ klickst; beim bloßen Lesen der Liste lädt der Reader nur das Vorschaubild.
+Manche Videos erlauben das Einbetten nicht; dann zeigt der Player einen Hinweis, und du öffnest das
+Video mit **„Original öffnen“** bei YouTube.
+
 Mit eingeschalteten KI-Funktionen kann der Reader neue Videos auch zusammenfassen, siehe
 [YouTube-Videos zusammenfassen](#youtube-videos-zusammenfassen).
 

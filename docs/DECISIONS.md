@@ -498,6 +498,16 @@ nur „Videos“ und verweist auf sich selbst; bei diesen Kanal-Playlists (`yt:p
 deshalb den Autor als Titel und dessen Adresse als Website. YouTube-Feeds
 haben weder `content` noch `summary`: Der Parser nimmt dann `media:description` als Inhalt.
 
+**Abspielen im Reader.** Der offizielle eingebettete Player (`youtube-nocookie.com/embed/<id>`), kein
+eigener Player über interne YouTube-Schnittstellen. Der Rahmen entsteht erst auf Klick, damit beim
+Lesen keine Anfrage an YouTube geht; es läuft immer höchstens ein Video. Die Video-ID kommt aus dem
+Artikel-Link und wird in Backend und Frontend gegen `[A-Za-z0-9_-]{11}` geprüft. Die CSP erlaubt als
+einzigen Rahmen `frame-src https://www.youtube-nocookie.com`; der Rahmen hat eine `sandbox` ohne
+Zugriff auf den Reader. Weil die Seite `Referrer-Policy: no-referrer` sendet, YouTube eingebettete
+Videos ohne Referer aber ablehnt (Fehler 153), setzt der Rahmen selbst
+`referrerpolicy="strict-origin-when-cross-origin"`: YouTube sieht nur die Adresse des Readers, nicht
+den Artikel. Abspielen zählt als „Original geöffnet“.
+
 **Transkripte mit yt-dlp.** Für fremde Videos gibt es keine offizielle Schnittstelle für Untertitel (die
 Captions-API der YouTube Data API verlangt OAuth des Kanalinhabers), und die Untertitel-Adressen der
 Videoseite liefern ohne weitere Tokens leere Antworten. Die App ruft deshalb das separat installierte

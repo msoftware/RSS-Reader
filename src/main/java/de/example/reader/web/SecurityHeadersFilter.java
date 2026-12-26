@@ -13,7 +13,8 @@ import java.io.IOException;
 
 /**
  * Setzt Sicherheits-Header. Die Content-Security-Policy erlaubt Skripte nur vom eigenen Server
- * (ohne {@code unsafe-inline}); Bilder aus Feeds dürfen von überall kommen.
+ * (ohne {@code unsafe-inline}); Bilder aus Feeds dürfen von überall kommen. Eingebettet werden darf nur
+ * der YouTube-Player ohne Cookies, und erst wenn man ein Video abspielt.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -28,7 +29,7 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
             "font-src 'self' data:",
             "connect-src 'self'",
             "object-src 'none'",
-            "frame-src 'none'",
+            "frame-src https://www.youtube-nocookie.com",
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "form-action 'self'");
