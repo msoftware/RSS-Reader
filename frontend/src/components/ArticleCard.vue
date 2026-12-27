@@ -2,6 +2,15 @@
   <q-card flat bordered class="q-ma-sm">
     <q-card-section class="q-pb-sm" @click="emit('select', article.id)">
       <div class="row no-wrap items-start">
+        <div
+          v-if="article.feedId !== null"
+          class="article-feed-icon"
+          data-test="article-feed-icon"
+          :aria-label="article.feedTitle ?? undefined"
+        >
+          <FeedIcon :src="feedIcon" :size="20" />
+          <q-tooltip>{{ article.feedTitle }}</q-tooltip>
+        </div>
         <div class="col">
           <a
             v-if="article.link"
@@ -126,6 +135,7 @@ import { absoluteDate, relativeDate } from '@/utils/date';
 import { lengthInfo } from '@/utils/length';
 import ArticleContent from './ArticleContent.vue';
 import ClusterBadge from './ClusterBadge.vue';
+import FeedIcon from './FeedIcon.vue';
 
 const props = defineProps<{ article: ArticleListItem; open: boolean }>();
 const emit = defineEmits<{ toggle: [id: number]; select: [id: number] }>();
@@ -133,6 +143,9 @@ const articles = useArticlesStore();
 const subscriptions = useSubscriptionsStore();
 const actions = useArticleActions();
 const settings = useSettingsStore();
+
+/** Icon des Abos wie in der Navigation; gespeicherte Seiten haben keins */
+const feedIcon = computed(() => subscriptions.feedById(props.article.feedId)?.faviconUrl ?? null);
 
 /** Lesezeit neben dem Datum (FA-E.7.2) */
 const length = computed(() => lengthInfo(props.article, settings.settings.showVideoDuration));

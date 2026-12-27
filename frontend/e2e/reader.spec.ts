@@ -137,10 +137,18 @@ test('Suche findet Artikel und hebt den Begriff hervor', async ({ page }) => {
 test('Ansicht wechseln bleibt nach dem Neuladen erhalten', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.article-item .q-card').first()).toBeVisible();
+  // Icon des Abos links neben dem Titel, mit dem Namen des Abos im Tooltip
+  const cardIcon = page.locator('.article-item .q-card').first().getByTestId('article-feed-icon');
+  await expect(cardIcon).toBeVisible();
+  await cardIcon.hover();
+  await expect(page.locator('.q-tooltip')).toContainText(/\S/);
 
   await page.getByRole('button', { name: 'Kompakte Ansicht' }).click();
   await expect(page.locator('.article-item .q-card')).toHaveCount(0);
   await expect(page.locator('.article-item .q-item').first()).toBeVisible();
+  await expect(
+    page.locator('.article-item .q-item').first().getByTestId('article-feed-icon'),
+  ).toBeVisible();
 
   await page.reload();
   await expect(page.locator('.article-item .q-item').first()).toBeVisible();

@@ -19,6 +19,16 @@
           @click.stop="articles.toggleStar(article.id)"
         />
       </q-item-section>
+      <q-item-section
+        v-if="article.feedId !== null"
+        side
+        class="q-pr-sm"
+        data-test="article-feed-icon"
+        :aria-label="article.feedTitle ?? undefined"
+      >
+        <FeedIcon :src="feedIcon" />
+        <q-tooltip>{{ article.feedTitle }}</q-tooltip>
+      </q-item-section>
       <q-item-section class="gt-xs compact-feed">
         <div class="ellipsis-1 text-grey-8 text-caption">{{ article.feedTitle }}</div>
       </q-item-section>
@@ -84,12 +94,16 @@ import { useSettingsStore } from '@/stores/settings';
 import { absoluteDate, relativeDate } from '@/utils/date';
 import { lengthInfo } from '@/utils/length';
 import ArticleContent from './ArticleContent.vue';
+import FeedIcon from './FeedIcon.vue';
 
 const props = defineProps<{ article: ArticleListItem; open: boolean }>();
 const emit = defineEmits<{ toggle: [id: number] }>();
 const articles = useArticlesStore();
 const subscriptions = useSubscriptionsStore();
 const settings = useSettingsStore();
+
+/** Icon des Abos wie in der Navigation; gespeicherte Seiten haben keins */
+const feedIcon = computed(() => subscriptions.feedById(props.article.feedId)?.faviconUrl ?? null);
 
 /** In der kompakten Ansicht nur im Tooltip (FA-E.7.2) */
 const length = computed(() => lengthInfo(props.article, settings.settings.showVideoDuration));

@@ -377,6 +377,11 @@ Artikel, die Sortierung und – je nach Ansicht – weitere Knöpfe wie **Digest
 
 Umschalten über die Knöpfe in der Kopfzeile oder mit den Tasten `1` und `2`.
 
+In beiden Ansichten steht links neben dem Titel das Icon des Abos, dasselbe wie in der Abo-Liste. So
+siehst du auf einen Blick, woher ein Artikel stammt; fährst du mit der Maus darüber, erscheint der Name
+des Abos. Hat eine Seite kein eigenes Icon, zeigt der Reader das RSS-Symbol. Gespeicherte Seiten
+gehören zu keinem Abo und haben kein Icon.
+
 ### Gelesen und ungelesen
 
 - **Automatisch**: Scrollst du an einem Artikel vorbei, gilt er als gelesen. Das lässt sich unter

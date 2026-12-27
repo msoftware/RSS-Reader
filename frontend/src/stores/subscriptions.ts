@@ -73,8 +73,11 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     });
   }
 
+  /** Für Listen mit vielen Artikeln: Abo je ID ohne lineare Suche */
+  const feedsById = computed(() => new Map(allFeeds.value.map((f) => [f.id, f])));
+
   function feedById(id: number | null | undefined): Feed | undefined {
-    return id == null ? undefined : allFeeds.value.find((f) => f.id === id);
+    return id == null ? undefined : feedsById.value.get(id);
   }
 
   function folderById(id: number | null | undefined): FeedFolder | undefined {

@@ -155,6 +155,15 @@ mark {
   object-fit: contain;
 }
 
+// Icon des Abos links neben dem Titel in der ausführlichen Ansicht, mittig zur ersten Titelzeile
+.article-feed-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  margin-right: 10px;
+}
+
 .ellipsis-1 {
   white-space: nowrap;
   overflow: hidden;
