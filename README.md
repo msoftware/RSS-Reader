@@ -189,6 +189,12 @@ ohne Schutz im Netz zugänglich.
 Schreibende API-Aufrufe mit fremdem `Origin`-Header lehnt die App ab. So kann eine fremde Website im
 Browser keine Abos anlegen oder löschen (Schutz vor CSRF).
 
+Auf einem Server bleibt die App auf `127.0.0.1`; davor gehört ein Reverse Proxy mit HTTPS und Passwort.
+Weil die App hinter dem Proxy ihre öffentliche Adresse nicht kennt, braucht sie
+`--reader.allowed-origins=https://rss.example.com` (oder der Proxy reicht den `Host`-Header durch),
+sonst lehnt sie Änderungen mit „Anfrage von fremder Herkunft abgelehnt“ ab. Beispiele für nginx, Caddy
+und systemd stehen in der [Anleitung](docs/ANLEITUNG.md#auf-einem-eigenen-server-betreiben).
+
 ## Entwicklung
 
 Backend im Profil `dev` (H2-Konsole unter `/h2-console`, Swagger UI unter `/swagger-ui.html`):

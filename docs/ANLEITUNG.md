@@ -124,6 +124,132 @@ java -jar target/rss-reader.jar --server.port=9090
 
 Die Startskripte reichen solche Angaben durch, zum Beispiel `scripts/start.sh --server.port=9090`.
 
+### Auf einem eigenen Server betreiben
+
+Der Reader ist für einen Nutzer gebaut und hat **keine Anmeldung**. Auf dem eigenen Rechner ist das kein
+Problem, weil er nur auf `127.0.0.1` lauscht. Auf einem Server dagegen kann jeder, der die Adresse
+erreicht, deine Abos, Artikel und Einstellungen sehen und ändern und die KI-Funktionen auf deine Kosten
+nutzen. Den API-Schlüssel selbst zeigt der Reader nie an, benutzen lässt er sich trotzdem.
+
+Bewährt hat sich deshalb dieser Aufbau:
+
+1. Der Reader läuft auf dem Server weiter nur auf `127.0.0.1` und ist von außen nicht direkt erreichbar.
+2. Davor steht ein Webserver als **Reverse Proxy** (nginx, Caddy oder Apache). Er sorgt für **HTTPS** und
+   fragt ein **Passwort** ab, bevor er etwas an den Reader weiterreicht.
+3. Der Reader erfährt mit `--reader.allowed-origins`, unter welcher Adresse du ihn im Browser aufrufst.
+
+Ohne den dritten Punkt lehnt der Reader alle Änderungen mit **„Anfrage von fremder Herkunft
+abgelehnt“** ab, zum Beispiel beim Anlegen eines Abos. Das ist ein Schutz davor, dass eine fremde
+Webseite im Hintergrund deinen Reader bedient: Der Reader nimmt Änderungen nur an, wenn sie von seiner
+eigenen Adresse kommen. Hinter einem Proxy kennt er diese Adresse aber nicht, er sieht nur
+`127.0.0.1:8080`. Gib sie ihm deshalb beim Start mit, genau so, wie sie in der Adresszeile des Browsers
+steht, mit `https://`, ohne Schrägstrich am Ende und mit Port, falls er nicht 443 ist:
+
+```bash
+java -jar rss-reader.jar --reader.allowed-origins=https://rss.example.com
+```
+
+Mehrere Adressen trennst du mit Kommas. Alternativ reicht der Proxy die Adresse selbst weiter (bei nginx
+`proxy_set_header Host $host;`, bei Apache `ProxyPreserveHost On`, Caddy macht das von sich aus); dann
+ist `--reader.allowed-origins` nicht nötig.
+
+#### Beispiel: nginx
+
+Das Passwort legst du einmalig mit `htpasswd` aus dem Paket `apache2-utils` an. Statt `leser` kannst du
+einen beliebigen Benutzernamen wählen:
+
+```bash
+sudo htpasswd -c /etc/nginx/rss-reader.htpasswd leser
+```
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name rss.example.com;
+    # ssl_certificate und ssl_certificate_key, z. B. von Let's Encrypt (certbot)
+
+    auth_basic "RSS Reader";
+    auth_basic_user_file /etc/nginx/rss-reader.htpasswd;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # Zusammenfassungen und Übersetzungen kommen gestreamt: nicht puffern, länger warten
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+    }
+}
+```
+
+Ohne `proxy_buffering off` funktionieren Zusammenfassung und Übersetzung zwar auch, der Text erscheint
+dann aber erst am Ende auf einmal statt nach und nach.
+
+#### Beispiel: Caddy
+
+Caddy holt das HTTPS-Zertifikat selbst. Den Passwort-Hash erzeugst du mit `caddy hash-password`:
+
+```caddy
+rss.example.com {
+    basic_auth {
+        leser <Hash aus caddy hash-password>
+    }
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+Ältere Caddy-Versionen (vor 2.8) schreiben `basicauth` statt `basic_auth`.
+
+#### Als Dienst starten (Linux mit systemd)
+
+Damit der Reader nach einem Neustart des Servers wieder läuft, richtest du ihn als Dienst ein. Ein
+Beispiel für `/etc/systemd/system/rss-reader.service`, mit dem JAR unter `/opt/rss-reader` und den Daten
+unter `/var/lib/rss-reader`:
+
+```ini
+[Unit]
+Description=RSS Reader
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rss-reader
+WorkingDirectory=/opt/rss-reader
+ExecStart=/usr/bin/java -jar /opt/rss-reader/rss-reader.jar \
+  --reader.data-dir=/var/lib/rss-reader \
+  --reader.allowed-origins=https://rss.example.com
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Der Benutzer `rss-reader` muss in `/var/lib/rss-reader` schreiben dürfen. Danach:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now rss-reader
+journalctl -u rss-reader -f      # Ausgabe ansehen
+```
+
+Für die YouTube-Zusammenfassungen muss yt-dlp auch auf dem Server installiert sein; liegt es nicht im
+`PATH`, ergänzt du `--reader.video.yt-dlp-command=/pfad/zu/yt-dlp`.
+
+#### Gut zu wissen
+
+- **Daten übernehmen:** Kopiere den `data`-Ordner vom eigenen Rechner auf den Server, während beide
+  Reader gestoppt sind, siehe [Datensicherung](#15-datensicherung-und-aktualisierung). Die Datei
+  `secret.key` muss mit, sonst sind gespeicherte Zugangsdaten nicht mehr lesbar. Alternativ nimmst du
+  nur die Abos per OPML-Export und -Import mit.
+- **Bookmarklet:** Es öffnet immer die Adresse, von der du es genommen hast. Ziehe es deshalb erneut aus
+  den Einstellungen des Readers auf dem Server in die Lesezeichenleiste.
+- **Kosten begrenzen:** Halte das Tageslimit in den KI-Einstellungen niedrig (Standard 200 Chat-Aufrufe).
+  Es begrenzt die Kosten auch dann, wenn doch einmal jemand Unbefugtes an den Reader kommt.
+- **Ohne Webserver:** Wer keinen Proxy einrichten möchte, erreicht den Reader auch über einen
+  SSH-Tunnel (`ssh -L 8080:127.0.0.1:8080 benutzer@server`, danach http://127.0.0.1:8080 im
+  Browser) oder über ein VPN wie WireGuard oder Tailscale. `server.address` auf eine öffentliche
+  Adresse umzustellen, ist dagegen keine gute Idee: Dann ist der Reader ohne jeden Schutz im Netz.
+
 ---
 
 ## 3. Erste Schritte
@@ -945,6 +1071,11 @@ seine Seiten regelmäßig, und neue Versionen von yt-dlp ziehen diese Änderunge
 Läuft der Reader noch? Im Terminal muss `Started ReaderApplication` stehen und kein Fehler danach. Ist
 der Port belegt, meldet der Start „Port 8080 was already in use“; starte dann mit
 `--server.port=9090` und öffne http://127.0.0.1:9090.
+
+**„Anfrage von fremder Herkunft abgelehnt“ beim Anlegen eines Abos oder bei anderen Änderungen.**
+Der Reader läuft hinter einem Proxy und kennt die Adresse nicht, unter der du ihn aufrufst. Starte ihn
+mit `--reader.allowed-origins=https://deine-adresse`, siehe
+[Auf einem eigenen Server betreiben](#auf-einem-eigenen-server-betreiben).
 
 **Meine Abos und Artikel sind weg.**
 Wahrscheinlich hast du den Reader aus einem anderen Ordner gestartet und er hat dort einen neuen,
