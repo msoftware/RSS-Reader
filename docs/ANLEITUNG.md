@@ -375,6 +375,10 @@ Artikel, die Sortierung und – je nach Ansicht – weitere Knöpfe wie **Digest
   Mit **„Weiterlesen“** klappst du den ganzen Artikel auf.
 - **Kompakte Ansicht**: Eine Zeile pro Artikel. Ein Klick klappt den Artikel auf.
 
+Beim Aufklappen scrollt die Liste so, dass der Titel des Artikels ganz oben steht. Ein vorher geöffneter
+Artikel klappt dabei zu. Ist „Artikel beim Scrollen automatisch als gelesen markieren“ eingeschaltet,
+gelten ungelesene Artikel darüber danach als gelesen, weil sie nach oben aus dem Bild gescrollt wurden.
+
 Umschalten über die Knöpfe in der Kopfzeile oder mit den Tasten `1` und `2`.
 
 In beiden Ansichten steht links neben dem Titel das Icon des Abos, dasselbe wie in der Abo-Liste. So

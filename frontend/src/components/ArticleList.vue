@@ -98,7 +98,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, type Directive } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, type Directive } from 'vue';
 import { useArticlesStore } from '@/stores/articles';
 import { useSubscriptionsStore } from '@/stores/subscriptions';
 import { useSettingsStore } from '@/stores/settings';
@@ -166,8 +166,16 @@ function onLoad(_index: number, done: (stop?: boolean) => void) {
   void articles.loadMore().then(() => done(!articles.hasMore));
 }
 
+/**
+ * Aufklappen per Klick („Weiterlesen“ oder Zeile): Der Titel steht danach ganz oben. Ohne das rutscht
+ * der Artikel nach oben aus dem Bild, wenn darüber ein anderer Artikel zuklappt.
+ */
 function toggle(id: number) {
+  const opening = articles.openId !== id;
   void articles.toggleOpen(id);
+  if (opening) {
+    void nextTick(() => scrollToArticle(id));
+  }
 }
 
 function articleElement(id: number): HTMLElement | null {
@@ -176,21 +184,22 @@ function articleElement(id: number): HTMLElement | null {
   );
 }
 
+/** Scrollt den Artikel an den oberen Rand der Liste. */
+function scrollToArticle(id: number, behavior: ScrollBehavior = 'auto') {
+  const container = scrollEl.value;
+  const el = articleElement(id);
+  if (container && el) {
+    const top =
+      el.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+    container.scrollTo({ top, behavior });
+  }
+}
+
 let resizeObserver: ResizeObserver | null = null;
 
 onMounted(() => {
   const unregister = registerListControls({
-    scrollToArticle(id, behavior = 'auto') {
-      const container = scrollEl.value;
-      const el = articleElement(id);
-      if (container && el) {
-        const top =
-          el.getBoundingClientRect().top -
-          container.getBoundingClientRect().top +
-          container.scrollTop;
-        container.scrollTo({ top, behavior });
-      }
-    },
+    scrollToArticle,
     topVisibleId() {
       const container = scrollEl.value;
       if (!container) return null;

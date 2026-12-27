@@ -170,6 +170,31 @@ test('Tastaturkürzel j öffnet den nächsten Artikel', async ({ page }) => {
   await expect(first.locator('.article-content')).toBeVisible();
 });
 
+test('Weiterlesen zeigt den Titel des Artikels ganz oben', async ({ page }) => {
+  const tech = (await feeds(page)).find((f) => f.title === 'Technik-Blog')!;
+  await page.goto(`/feed/${tech.id}`);
+  const items = page.locator('.article-item');
+  await expect(items.nth(5)).toBeVisible();
+  // Abstand zwischen Oberkante des Artikels und Oberkante der Liste
+  const offset = (index: number) =>
+    items.nth(index).evaluate((el) => {
+      const list = el.closest('.article-scroll')!;
+      return Math.abs(
+        Math.round(el.getBoundingClientRect().top - list.getBoundingClientRect().top),
+      );
+    });
+
+  await items.nth(2).getByRole('button', { name: 'Weiterlesen' }).click();
+  await expect(items.nth(2).locator('.article-content')).toBeVisible();
+  await expect.poll(() => offset(2)).toBe(0);
+
+  // Der offene Artikel darüber klappt zu; der neue rutscht trotzdem nicht aus dem Bild
+  await items.nth(3).getByRole('button', { name: 'Weiterlesen' }).click();
+  await expect(items.nth(3).locator('.article-content')).toBeVisible();
+  await expect(items.nth(2).locator('.article-content')).toHaveCount(0);
+  await expect.poll(() => offset(3)).toBe(0);
+});
+
 test('OPML-Import mit Bericht', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Menü' }).click();
