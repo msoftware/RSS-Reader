@@ -5,7 +5,8 @@ package de.example.reader.ai;
  * verlassen das Backend nie.
  *
  * @param embeddingBaseUrl {@code null} = wie Chat
- * @param embeddingApiKey  {@code null} = wie Chat
+ * @param embeddingApiKey  {@code null} = wie Chat, mit eigener {@code embeddingBaseUrl} ohne Schlüssel: Der
+ *                         Schlüssel des Chats geht nie an einen anderen Anbieter
  * @param cheapModel       {@code null} = wie Chat-Modell
  * @param authError        Meldung nach 401/403; die KI bleibt aus, bis die Einstellungen geändert werden
  */
@@ -32,6 +33,13 @@ public record AiSettings(
     public static final String DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
     public static final int DEFAULT_DIMENSIONS = 1024;
     public static final double DEFAULT_DUPLICATE_THRESHOLD = 0.92;
+
+    @Override
+    public String toString() {
+        // Die Schlüssel erscheinen nie in Logs
+        return "AiSettings[enabled=" + enabled + ", chat=" + chatBaseUrl + " " + chatModel
+                + ", embedding=" + embeddingBaseUrl + " " + embeddingModel + "]";
+    }
 
     /** Endpunkt für Chat-Aufrufe. */
     public AiEndpoint chatEndpoint() {

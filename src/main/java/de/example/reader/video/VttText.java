@@ -27,8 +27,12 @@ public final class VttText {
         List<String> kept = new ArrayList<>();
         boolean header = true;
         boolean skipBlock = false;
+        boolean blockStart = true;
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i].strip();
+            // Nur eine wirklich leere Zeile trennt Blöcke; automatische Untertitel enthalten Zeilen aus Leerzeichen
+            boolean firstOfBlock = blockStart;
+            blockStart = lines[i].isEmpty();
             if (header) {
                 // Kopf bis zur ersten Leerzeile: WEBVTT, Kind, Language
                 header = !line.isEmpty();
@@ -41,7 +45,8 @@ public final class VttText {
             if (skipBlock) {
                 continue;
             }
-            if (line.startsWith("NOTE") || line.equals("STYLE") || line.equals("REGION")) {
+            if (firstOfBlock && (line.equals("NOTE") || line.startsWith("NOTE ") || line.startsWith("NOTE\t")
+                    || line.equals("STYLE") || line.equals("REGION"))) {
                 skipBlock = true;
                 continue;
             }

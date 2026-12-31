@@ -70,6 +70,8 @@ public final class OpmlParser {
             String xmlUrl = attr(outline, "xmlUrl");
             if (xmlUrl != null) {
                 result.add(new Entry(xmlUrl, attr(outline, "htmlUrl"), name, path, scraper(outline)));
+                // Einträge unter einem Abo sind erlaubt; sie landen im selben Ordner
+                walk(outline, path, result);
             } else if (child(outline, "outline") != null) {
                 String folderName = name == null ? "Ohne Namen" : name;
                 walk(outline, path == null ? folderName : path + " / " + folderName, result);

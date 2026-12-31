@@ -281,7 +281,7 @@ umgesetzt.
 
 **Ablauf.** `POST /api/pages` lädt die Seite mit denselben Limits wie ein Feed, liest Titel
 (`og:title`, `twitter:title`, `<title>`, erstes `h1`), Autor (`author`, `article:author`, Profil-Links
-werden verworfen), Datum (`article:published_time`, `datePublished`, sonst erstes `time[datetime]`) und
+werden verworfen), Datum (`article:published_time`, `datePublished`, sonst erstes `time[datetime]`, zuerst im `article`) und
 Bild (`og:image`, sonst das erste Bild im Text) aus den Metadaten und zieht den Haupttext mit demselben
 Extraktor wie „Volltext laden“ heraus. Findet er keinen, dient `og:description` als Inhalt. Ohne Datum
 gilt der Zeitpunkt des Speicherns.
@@ -365,7 +365,7 @@ Servers.
 **Einstellungen.** Basis-URLs müssen `https` sein, außer für `localhost`, `127.0.0.1` und `::1`. Die
 API-Schlüssel liegen wie die ntfy-Zugangsdaten AES-GCM-verschlüsselt in `setting`; die API gibt nur
 „gesetzt“ und die letzten vier Zeichen zurück. Ohne eigenen Embedding-Endpunkt gelten Adresse und
-Schlüssel des Chats. Die Funktionen, die Embeddings brauchen (FA-K.4 bis FA-K.7), sind nur zusammen mit
+Schlüssel des Chats; mit eigenem Endpunkt geht der Chat-Schlüssel nie dorthin. Die Funktionen, die Embeddings brauchen (FA-K.4 bis FA-K.7), sind nur zusammen mit
 FA-K.2 schaltbar. Der Hinweis beim Einschalten nennt den Host, an den Artikeltexte gehen.
 
 **Vektorindex.** `ArticleEmbedding` ist eine eigene indizierte Entität mit Kopien von `feedId` und
@@ -530,7 +530,8 @@ ausgeblendet), fällige Wiederholungen, dann höchstens 3 Zusammenfassungen. Aut
 entstehen oft erst Stunden nach dem Hochladen: Ohne Untertitel wird es alle 3 Stunden erneut versucht,
 höchstens viermal; bei einem Fehler von yt-dlp stündlich, höchstens dreimal; eine fehlgeschlagene
 Zusammenfassung höchstens dreimal. Ältere Videos und alle weiteren Versuche gehen über „Video
-zusammenfassen“ am Artikel. Ohne yt-dlp holt der Job keine Transkripte; der Grund steht in den
+zusammenfassen“ am Artikel. Je Video arbeitet nur einer, Job oder Knopfdruck; der Job lädt den Stand vor jedem
+Video neu, damit er von Hand Erzeugtes nicht überschreibt. Ohne yt-dlp holt der Job keine Transkripte; der Grund steht in den
 KI-Einstellungen und im Tooltip des Knopfs.
 
 **Zusammenfassung.** Eigene Vorlage `video-summary.txt`: vier bis sechs Kernpunkte, höchstens 150 Wörter,

@@ -84,7 +84,8 @@ public final class LanguageGuess {
         String sample = text.length() > MAX_CHARS ? text.substring(0, MAX_CHARS) : text;
         Map<String, Integer> hits = new LinkedHashMap<>();
         int words = 0;
-        Matcher m = WORD.matcher(sample.toLowerCase(Locale.ROOT));
+        // Zerlegte Umlaute (u + Trema) zusammensetzen, sonst zerfällt „für“ in zwei Wörter
+        Matcher m = WORD.matcher(Normalizer.normalize(sample, Normalizer.Form.NFC).toLowerCase(Locale.ROOT));
         while (m.find()) {
             words++;
             String word = m.group();

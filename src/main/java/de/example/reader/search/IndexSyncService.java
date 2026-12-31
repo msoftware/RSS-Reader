@@ -77,9 +77,9 @@ public class IndexSyncService {
     }
 
     void reindexNow(List<Long> ids) {
-        try {
-            for (int i = 0; i < ids.size(); i += BATCH) {
-                List<Long> batch = new ArrayList<>(ids.subList(i, Math.min(ids.size(), i + BATCH)));
+        for (int i = 0; i < ids.size(); i += BATCH) {
+            List<Long> batch = new ArrayList<>(ids.subList(i, Math.min(ids.size(), i + BATCH)));
+            try {
                 tx.executeWithoutResult(status -> {
                     SearchSession session = Search.session(em);
                     em.createQuery("select a from Article a left join fetch a.feed where a.id in :ids", Article.class)
@@ -87,9 +87,10 @@ public class IndexSyncService {
                             .getResultList()
                             .forEach(a -> session.indexingPlan().addOrUpdate(a));
                 });
+            } catch (RuntimeException e) {
+                // Die übrigen Blöcke trotzdem indizieren
+                log.warn("Neuindizierung von {} Artikeln fehlgeschlagen", batch.size(), e);
             }
-        } catch (RuntimeException e) {
-            log.warn("Neuindizierung von {} Artikeln fehlgeschlagen", ids.size(), e);
         }
     }
 

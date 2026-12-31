@@ -431,6 +431,7 @@ class ApiTest extends IntegrationTest {
     @Test
     void servesSpaFallbackForNonApiPaths() throws Exception {
         mvc.perform(get("/feed/12")).andExpect(status().isOk());
+        mvc.perform(get("/index.html")).andExpect(status().isOk());
         mvc.perform(get("/api/unbekannt")).andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
@@ -497,5 +498,14 @@ class ApiTest extends IntegrationTest {
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("tk_geheim"))));
         mvc.perform(post("/api/notifications/test").header("Origin", "https://evil.example"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsBeaconsWithoutContent() throws Exception {
+        for (String path : new String[]{"/api/articles/mark-read", "/api/articles/opened", "/api/ai/signals"}) {
+            for (String body : new String[]{"null", "{}", "kaputt"}) {
+                mvc.perform(post(path).contentType(MediaType.TEXT_PLAIN).content(body)).andExpect(status().isBadRequest());
+            }
+        }
     }
 }

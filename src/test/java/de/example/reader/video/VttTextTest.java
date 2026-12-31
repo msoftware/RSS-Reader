@@ -47,4 +47,13 @@ class VttTextTest {
                 + "[Applause] it is [Name] here\n";
         assertThat(VttText.toPlain(vtt)).isEqualTo("In the worst hit places, it is [Name] here");
     }
+
+    /** NOTE, STYLE und REGION gelten nur am Anfang eines Blocks, nicht im Text eines Untertitels. */
+    @Test
+    void keepsCaptionTextThatLooksLikeADirective() {
+        String vtt = "WEBVTT\n\nSTYLE\n::cue { color: red }\n\n00:00:01.000 --> 00:00:02.000\nNOTE THAT THIS\nIS IMPORTANT\n\n"
+                + "00:00:02.000 --> 00:00:03.000\nTHE\nSTYLE\nMATTERS\n\n"
+                + "NOTEBOOK\n00:00:03.000 --> 00:00:04.000\nNOTEBOOKS TOO\n";
+        assertThat(VttText.toPlain(vtt)).isEqualTo("NOTE THAT THIS IS IMPORTANT THE STYLE MATTERS NOTEBOOKS TOO");
+    }
 }

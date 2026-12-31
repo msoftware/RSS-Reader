@@ -30,6 +30,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Stream;
 
 /**
  * Zusammenfassungen neuer YouTube-Videos: Transkript mit yt-dlp holen, mit dem Chat-Modell zusammenfassen und
@@ -68,6 +70,11 @@ public class VideoSummaryService {
     private final TransactionTemplate tx;
     private final Clock clock;
     private final AtomicBoolean running = new AtomicBoolean();
+    /**
+     * Je Video arbeitet immer nur einer, Hintergrundjob oder Knopfdruck: Beide brauchen bis zu Minuten und würden
+     * sonst den Stand des anderen überschreiben oder dieselbe Zusammenfassung zweimal bezahlen.
+     */
+    private final ReentrantLock[] locks = Stream.generate(ReentrantLock::new).limit(32).toArray(ReentrantLock[]::new);
 
     public VideoSummaryService(VideoTranscriptRepository transcripts, ArticleRepository articles,
                                TranscriptSource source, YouTubeLinks links, AiGateway gateway, Prompts prompts,
@@ -112,33 +119,35 @@ public class VideoSummaryService {
             int batch = properties.batchSize();
             if (source.unavailableReason() == null) {
                 for (Object[] row : transcripts.findNewVideos(now.minus(properties.maxAge()), Limit.of(batch))) {
-                    Long articleId = (Long) row[0];
-                    Optional<String> videoId = links.videoId((String) row[1]);
-                    VideoTranscript t = new VideoTranscript(articleId, videoId.orElse(""));
-                    if (videoId.isEmpty()) {
-                        t.recordAttempt(VideoTranscriptStatus.FAILED, null, null, "Kein Link auf ein Video.", now, null);
-                        save(t);
-                    } else {
-                        fetchTranscript(t, now);
-                    }
+                    fetchNew((Long) row[0], links.videoId((String) row[1]), now);
                 }
-                for (VideoTranscript t : transcripts.findDueRetries(now, Limit.of(batch))) {
-                    fetchTranscript(t, now);
+                for (VideoTranscript due : transcripts.findDueRetries(now, Limit.of(batch))) {
+                    retry(due.getArticleId(), now);
                 }
             }
             int done = 0;
             if (gateway.availability(s).chatReason() == null) {
-                for (VideoTranscript t : transcripts.findUnsummarized(MAX_SUMMARY_ATTEMPTS, Limit.of(batch))) {
+                for (VideoTranscript open : transcripts.findUnsummarized(MAX_SUMMARY_ATTEMPTS, Limit.of(batch))) {
+                    ReentrantLock lock = lock(open.getArticleId());
                     try {
-                        summarize(t);
-                        done++;
-                    } catch (AiException e) {
-                        t.summaryFailed(e.getMessage());
-                        save(t);
-                        log.info("Zusammenfassung von Video {} fehlgeschlagen: {}", t.getVideoId(), e.getMessage());
-                        if (e.getReason() != AiException.Reason.INVALID_RESPONSE) {
-                            break;
+                        // Neu laden: Die Liste kann inzwischen veraltet sein
+                        VideoTranscript t = transcripts.findById(open.getArticleId()).orElse(null);
+                        if (t == null || t.getStatus() != VideoTranscriptStatus.OK || t.getSummary() != null) {
+                            continue;
                         }
+                        try {
+                            summarize(t);
+                            done++;
+                        } catch (AiException e) {
+                            t.summaryFailed(e.getMessage());
+                            save(t);
+                            log.info("Zusammenfassung von Video {} fehlgeschlagen: {}", t.getVideoId(), e.getMessage());
+                            if (e.getReason() != AiException.Reason.INVALID_RESPONSE) {
+                                break;
+                            }
+                        }
+                    } finally {
+                        lock.unlock();
                     }
                 }
             }
@@ -146,6 +155,44 @@ public class VideoSummaryService {
         } finally {
             running.set(false);
         }
+    }
+
+    /** Erster Versuch für ein neues Video, sofern es nicht schon jemand von Hand bearbeitet hat. */
+    private void fetchNew(Long articleId, Optional<String> videoId, Instant now) {
+        ReentrantLock lock = lock(articleId);
+        try {
+            if (transcripts.existsById(articleId)) {
+                return;
+            }
+            VideoTranscript t = new VideoTranscript(articleId, videoId.orElse(""));
+            if (videoId.isEmpty()) {
+                t.recordAttempt(VideoTranscriptStatus.FAILED, null, null, "Kein Link auf ein Video.", now, null);
+                save(t);
+            } else {
+                fetchTranscript(t, now);
+            }
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Fällige Wiederholung, sofern das Transkript inzwischen nicht von Hand geholt wurde. */
+    private void retry(Long articleId, Instant now) {
+        ReentrantLock lock = lock(articleId);
+        try {
+            transcripts.findById(articleId)
+                    .filter(t -> t.getStatus() != VideoTranscriptStatus.OK)
+                    .filter(t -> t.getNextAttemptAt() != null && !t.getNextAttemptAt().isAfter(now))
+                    .ifPresent(t -> fetchTranscript(t, now));
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private ReentrantLock lock(Long articleId) {
+        ReentrantLock lock = locks[Math.floorMod(articleId.hashCode(), locks.length)];
+        lock.lock();
+        return lock;
     }
 
     /** Stand zu einem Artikel; leer, wenn der Artikel kein YouTube-Video ist. */
@@ -188,6 +235,15 @@ public class VideoSummaryService {
         ArticleInfo info = info(articleId);
         String videoId = links.videoId(info.link())
                 .orElseThrow(() -> ApiException.unprocessable("Dieser Artikel ist kein YouTube-Video."));
+        ReentrantLock lock = lock(articleId);
+        try {
+            return summarizeNow(articleId, videoId, again);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private VideoState summarizeNow(Long articleId, String videoId, boolean again) {
         VideoTranscript t = transcripts.findById(articleId).orElseGet(() -> new VideoTranscript(articleId, videoId));
         if (t.getSummary() != null && !again) {
             return toState(t);

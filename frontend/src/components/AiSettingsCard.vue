@@ -145,7 +145,9 @@
             :placeholder="
               current?.embeddingApiKeySet ? `gespeichert (${current.embeddingApiKeyHint})` : ''
             "
-            :hint="current?.embeddingApiKeySet ? 'Leer lassen = unverändert' : 'Leer = wie Chat'"
+            :hint="
+              current?.embeddingApiKeySet ? 'Leer lassen = unverändert' : 'Leer = ohne Schlüssel'
+            "
           />
         </div>
         <div class="row q-col-gutter-sm">

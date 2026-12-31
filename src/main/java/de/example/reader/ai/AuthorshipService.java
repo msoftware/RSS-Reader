@@ -6,6 +6,7 @@ import de.example.reader.ai.OpenAiCompatibleClient.Message;
 import de.example.reader.domain.AiResult;
 import de.example.reader.domain.AiResultKind;
 import de.example.reader.domain.Article;
+import de.example.reader.fetch.TextUtils;
 import de.example.reader.repository.ArticleRepository;
 import de.example.reader.service.ApiException;
 import org.springframework.stereotype.Service;
@@ -177,7 +178,7 @@ public class AuthorshipService {
 
     private static String clip(String text, int max) {
         String clean = text.strip().replaceAll("\\s+", " ");
-        return clean.length() <= max ? clean : clean.substring(0, max - 1).strip() + "…";
+        return clean.length() <= max ? clean : TextUtils.limit(clean, max - 1).strip() + "…";
     }
 
     private String write(Parsed p) {

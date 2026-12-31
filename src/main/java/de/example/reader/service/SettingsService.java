@@ -82,8 +82,9 @@ public class SettingsService {
     }
 
     private static String requireInt(String key, Object value, int min, int max) {
+        // Bereich am double prüfen: intValue() macht aus 2^32 + 5 eine 5
         if (value instanceof Number n && n.doubleValue() == Math.rint(n.doubleValue())
-                && n.intValue() >= min && n.intValue() <= max) {
+                && n.doubleValue() >= min && n.doubleValue() <= max) {
             return Integer.toString(n.intValue());
         }
         throw ApiException.badRequest("Ungültiger Wert für " + key + ". Erlaubt: ganze Zahl von " + min + " bis " + max);

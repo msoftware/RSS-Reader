@@ -108,4 +108,18 @@ class OpmlTest extends IntegrationTest {
                 new OpmlParser.Entry("https://a.example.invalid/rss", null, "Feed", "Ordner"),
                 new OpmlParser.Entry("https://b.example.invalid/rss", null, null, null));
     }
+
+    /** OPML erlaubt Einträge unter einem Abo; sie dürfen nicht stillschweigend verloren gehen. */
+    @Test
+    void parsesFeedsNestedBelowAFeed() {
+        String opml = """
+                <opml version="2.0"><body>
+                  <outline text="Ordner"><outline text="Blog" xmlUrl="https://a.example.invalid/rss">
+                    <outline text="Kommentare" xmlUrl="https://a.example.invalid/comments"/>
+                  </outline></outline>
+                </body></opml>""";
+        assertThat(OpmlParser.parse(new ByteArrayInputStream(opml.getBytes()))).containsExactly(
+                new OpmlParser.Entry("https://a.example.invalid/rss", null, "Blog", "Ordner"),
+                new OpmlParser.Entry("https://a.example.invalid/comments", null, "Kommentare", "Ordner"));
+    }
 }

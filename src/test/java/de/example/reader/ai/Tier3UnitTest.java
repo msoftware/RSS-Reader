@@ -3,6 +3,7 @@ package de.example.reader.ai;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.text.Normalizer;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +26,10 @@ class Tier3UnitTest {
                 + "place pour tous les habitants de la ville et qu'ils doivent les suivre dans la vie."))
                 .isEqualTo("fr");
         assertThat(LanguageGuess.detect("Kernel 7.0 released")).isNull();
+        // Zerlegte Umlaute (NFD, z. B. vom Mac) zählen wie zusammengesetzte
+        String german = "für über für über für über für über Grüße Bäume Häuser Züge Töne Räume Flüsse";
+        assertThat(LanguageGuess.detect(german)).isEqualTo("de");
+        assertThat(LanguageGuess.detect(Normalizer.normalize(german, Normalizer.Form.NFD))).isEqualTo("de");
         assertThat(LanguageGuess.detect(null)).isNull();
         assertThat(LanguageGuess.code("Deutsch")).isEqualTo("de");
         assertThat(LanguageGuess.code("english")).isEqualTo("en");

@@ -1,6 +1,7 @@
 package de.example.reader.ai;
 
 import de.example.reader.domain.Article;
+import de.example.reader.fetch.TextUtils;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.Node;
@@ -98,7 +99,7 @@ public final class AiText {
             return text;
         }
         int cut = text.lastIndexOf(' ', max);
-        return text.substring(0, cut > max * 0.8 ? cut : max);
+        return TextUtils.limit(text, cut > max * 0.8 ? cut : max);
     }
 
     /** Normiert einen Vektor auf Länge 1, damit das Skalarprodukt der Kosinus-Ähnlichkeit entspricht. */

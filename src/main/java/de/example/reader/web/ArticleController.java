@@ -108,8 +108,9 @@ public class ArticleController {
         } catch (JacksonException e) {
             throw ApiException.badRequest("Ungültiger Request-Body.");
         }
-        boolean missing = request instanceof Requests.MarkRead m ? m.ids() == null
-                : request instanceof Requests.Ids i && i.ids() == null;
+        boolean missing = request == null // JSON-Literal null
+                || request instanceof Requests.MarkRead m && m.ids() == null
+                || request instanceof Requests.Ids i && i.ids() == null;
         if (missing) {
             throw ApiException.badRequest("ids fehlt.");
         }

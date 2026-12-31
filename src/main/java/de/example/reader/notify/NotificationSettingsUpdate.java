@@ -16,4 +16,10 @@ public record NotificationSettingsUpdate(
         Boolean quietHoursEnabled,
         String quietStart,
         String quietEnd) {
+
+    @Override
+    public String toString() {
+        // Spring loggt Request-Bodys bei DEBUG; Token und Passwort erscheinen nie in Logs
+        return "NotificationSettingsUpdate[" + serverUrl + "]";
+    }
 }

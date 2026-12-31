@@ -29,7 +29,7 @@ public final class TextUtils {
         if (normalized.length() <= max) {
             return normalized;
         }
-        String cut = normalized.substring(0, max - 1);
+        String cut = limit(normalized, max - 1);
         int space = cut.lastIndexOf(' ');
         if (space > max / 2) {
             cut = cut.substring(0, space);
@@ -37,12 +37,20 @@ public final class TextUtils {
         return cut.stripTrailing() + "…";
     }
 
-    /** Schneidet ohne Rücksicht auf Wortgrenzen ab, z. B. für Datenbankspalten. */
+    /**
+     * Schneidet ohne Rücksicht auf Wortgrenzen ab, z. B. für Datenbankspalten. {@code max} zählt wie dort
+     * UTF-16-Einheiten; ein Emoji am Ende wird nicht halbiert, sondern weggelassen.
+     */
     public static String limit(String text, int max) {
         if (text == null) {
             return null;
         }
-        return text.length() <= max ? text : text.substring(0, max);
+        if (text.length() <= max) {
+            return text;
+        }
+        boolean splitsPair = max > 0 && Character.isHighSurrogate(text.charAt(max - 1))
+                && Character.isLowSurrogate(text.charAt(max));
+        return text.substring(0, splitsPair ? max - 1 : max);
     }
 
     public static String blankToNull(String value) {

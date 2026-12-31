@@ -1,11 +1,9 @@
 package de.example.reader.fetch;
 
-import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Component;
 
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -34,8 +32,7 @@ public class FeedDiscovery {
     }
 
     public List<FeedCandidate> discover(FetchResponse response) {
-        String html = new String(response.body(), charsetOf(response.contentType()));
-        Document doc = Jsoup.parse(html, response.finalUrl());
+        Document doc = HtmlPages.parse(response);
         Set<String> seen = new LinkedHashSet<>();
         List<FeedCandidate> result = new ArrayList<>();
         for (Element link : doc.select("link[rel][type][href]")) {
@@ -53,21 +50,5 @@ public class FeedDiscovery {
                     type.contains("atom") ? "atom" : "rss"));
         }
         return result;
-    }
-
-    static Charset charsetOf(String contentType) {
-        if (contentType != null) {
-            for (String part : contentType.split(";")) {
-                String p = part.strip();
-                if (p.toLowerCase(Locale.ROOT).startsWith("charset=")) {
-                    try {
-                        return Charset.forName(p.substring(8).replace("\"", "").strip());
-                    } catch (RuntimeException ignored) {
-                        // unbekannter Zeichensatz
-                    }
-                }
-            }
-        }
-        return StandardCharsets.UTF_8;
     }
 }

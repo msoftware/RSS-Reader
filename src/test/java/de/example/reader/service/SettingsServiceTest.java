@@ -44,4 +44,12 @@ class SettingsServiceTest extends IntegrationTest {
         assertThat(settings.get().retentionDays()).isEqualTo(90);
         assertThat(settings.get().viewMode()).isEqualTo("expanded");
     }
+
+    /** 2^32 + 5 wird als int zu 5 und darf nicht durch die Bereichsprüfung rutschen. */
+    @Test
+    void rejectsNumbersThatOverflowInt() {
+        assertThatThrownBy(() -> settings.update(Map.of("refreshIntervalMinutes", 4_294_967_301L)))
+                .isInstanceOf(ApiException.class);
+        assertThat(settings.update(Map.of("refreshIntervalMinutes", 45L)).refreshIntervalMinutes()).isEqualTo(45);
+    }
 }

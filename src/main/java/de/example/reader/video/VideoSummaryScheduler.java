@@ -24,7 +24,7 @@ public class VideoSummaryScheduler {
         try {
             videos.process();
         } catch (RuntimeException e) {
-            log.warn("Video-Zusammenfassungen fehlgeschlagen: {}", e.getMessage());
+            log.warn("Video-Zusammenfassungen fehlgeschlagen", e);
         }
     }
 }

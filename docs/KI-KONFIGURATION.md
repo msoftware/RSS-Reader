@@ -103,7 +103,7 @@ Nur **Vorlesen** funktioniert auch bei ausgeschaltetem Hauptschalter, weil es ga
 
 | Feld | Bedeutung |
 | --- | --- |
-| **Eigener Endpunkt für Embeddings** | Nur nötig, wenn die Embeddings von einem anderen Anbieter kommen sollen, etwa von einem lokalen Server. Dann erscheinen **„Basis-URL Embeddings“** und **„API-Schlüssel Embeddings“** (leer = wie Chat). Für OpenRouter ausgeschaltet lassen. |
+| **Eigener Endpunkt für Embeddings** | Nur nötig, wenn die Embeddings von einem anderen Anbieter kommen sollen, etwa von einem lokalen Server. Dann erscheinen **„Basis-URL Embeddings“** und **„API-Schlüssel Embeddings“** (leer = ohne Schlüssel; der Chat-Schlüssel geht nie an eine andere Adresse). Für OpenRouter ausgeschaltet lassen. |
 | **Embedding-Modell** | Ohne Modell sind alle Funktionen aus, die Embeddings brauchen. |
 | **Dimensionen** | Länge der Vektoren. Der Reader schickt sie als Parameter `dimensions` mit; Modelle, die das unterstützen, liefern dann genau diese Länge. Standard **1024**, erlaubt 1 bis 4096. Eine Änderung braucht einen **Neustart**, weil der Suchindex auf eine feste Länge eingerichtet ist. |
 

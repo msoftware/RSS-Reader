@@ -33,8 +33,9 @@ public class SpaWebConfig implements WebMvcConfigurer {
                 .addResolver(new PathResourceResolver() {
                     @Override
                     protected Resource getResource(String resourcePath, Resource location) throws IOException {
-                        Resource requested = location.createRelative(resourcePath);
-                        if (requested.exists() && requested.isReadable()) {
+                        // prüft auch, dass die Datei unter location liegt
+                        Resource requested = super.getResource(resourcePath, location);
+                        if (requested != null) {
                             return requested;
                         }
                         for (String prefix : NON_SPA_PREFIXES) {

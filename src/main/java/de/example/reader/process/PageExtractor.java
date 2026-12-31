@@ -48,14 +48,13 @@ public class PageExtractor {
         }
         String author = firstMeta(doc, "meta[name=author]", "meta[property=article:author]",
                 "meta[name=twitter:creator]");
-        if (author != null && UrlUtils.isHttpUrl(author)) {
+        if (author != null && (UrlUtils.isHttpUrl(author) || author.startsWith("/"))) {
             author = null; // article:author ist oft ein Profil-Link
         }
         Instant published = WebFeedParser.parseDate(firstMeta(doc, "meta[property=article:published_time]",
                 "meta[itemprop=datePublished]", "meta[name=date]", "meta[name=dc.date]"), null, zone);
         if (published == null) {
-            Element time = doc.selectFirst("article time[datetime], time[datetime][pubdate], time[datetime]");
-            published = time == null ? null : WebFeedParser.parseDate(time.attr("datetime"), null, zone);
+            published = firstTime(doc, zone);
         }
         String description = firstMeta(doc, "meta[property=og:description]", "meta[name=description]");
         String image = image(doc, base);
@@ -70,6 +69,22 @@ public class PageExtractor {
         }
         return new Page(result.title(), TextUtils.limit(author, 500), published, image,
                 result.content(), result.summary(), result.readingTimeMinutes());
+    }
+
+    /**
+     * Erstes lesbares {@code time[datetime]}, zuerst im Artikel. Die Selektoren laufen einzeln: Eine gemeinsame
+     * Liste liefert den ersten Treffer im Dokument, also oft ein Datum aus dem Seitenkopf.
+     */
+    private static Instant firstTime(Document doc, ZoneId zone) {
+        for (String selector : new String[]{"article time[datetime]", "time[datetime][pubdate]", "time[datetime]"}) {
+            for (Element time : doc.select(selector)) {
+                Instant date = WebFeedParser.parseDate(time.attr("datetime"), null, zone);
+                if (date != null) {
+                    return date;
+                }
+            }
+        }
+        return null;
     }
 
     /** Die Überschrift mit dem Titel steht schon über dem Artikel; im Text wäre sie doppelt. */

@@ -22,4 +22,11 @@ public record AiSettingsUpdate(
         String language,
         Double duplicateThreshold,
         AiFeatures features) {
+
+    @Override
+    public String toString() {
+        // Spring loggt Request-Bodys bei DEBUG; die Schlüssel erscheinen nie in Logs
+        return "AiSettingsUpdate[enabled=" + enabled + ", chat=" + chatBaseUrl + " " + chatModel
+                + ", embedding=" + embeddingBaseUrl + " " + embeddingModel + "]";
+    }
 }

@@ -40,6 +40,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -82,10 +83,13 @@ class VideoSummaryTest extends IntegrationTest {
         final Map<String, Object> answers = new ConcurrentHashMap<>();
         final List<String> calls = new CopyOnWriteArrayList<>();
         volatile String reason;
+        /** Läuft während eines Abrufs, z. B. ein Knopfdruck in der Oberfläche. */
+        volatile Consumer<String> duringFetch = id -> { };
 
         @Override
         public Optional<Transcript> fetch(String videoId) throws TranscriptException {
             calls.add(videoId);
+            duringFetch.accept(videoId);
             Object answer = answers.get(videoId);
             if (answer instanceof TranscriptException e) {
                 throw e;
@@ -202,6 +206,7 @@ class VideoSummaryTest extends IntegrationTest {
         TRANSCRIPTS.answers.clear();
         TRANSCRIPTS.calls.clear();
         TRANSCRIPTS.reason = null;
+        TRANSCRIPTS.duringFetch = id -> { };
         REPLY.set("- Punkt eins\n- **Punkt** zwei");
         jdbc.execute("delete from video_transcript");
     }
@@ -385,5 +390,40 @@ class VideoSummaryTest extends IntegrationTest {
                 .andExpect(jsonPath("$.status").value("OK"))
                 .andExpect(jsonPath("$.summary").value("- Punkt eins\n- **Punkt** zwei"))
                 .andExpect(jsonPath("$.model").value("test/chat"));
+    }
+
+    /**
+     * Der Hintergrundjob lädt seine Liste vorab und braucht je Video bis zu Minuten. Was man in der Zeit von Hand
+     * zusammenfasst, darf er weder überschreiben noch ein zweites Mal bezahlen.
+     */
+    @Test
+    void backgroundRunKeepsWhatWasSummarizedByHandMeanwhile() {
+        enable(true);
+        subscribeChannel(entry("vid00000001", "Erstes", Instant.now(), "a"),
+                entry("vid00000002", "Zweites", Instant.now().minusSeconds(60), "b"));
+        videos.process(); // beide noch ohne Untertitel
+        Long first = articleId("vid00000001");
+        Long second = articleId("vid00000002");
+        jdbc.update("update video_transcript set next_attempt_at = ? where article_id = ?",
+                java.sql.Timestamp.from(Instant.now().minusSeconds(20)), first);
+        jdbc.update("update video_transcript set next_attempt_at = ? where article_id = ?",
+                java.sql.Timestamp.from(Instant.now().minusSeconds(10)), second);
+        TRANSCRIPTS.calls.clear();
+        TRANSCRIPTS.answers.put("vid00000002", new TranscriptSource.Transcript("de", "heute geht es um Kernel"));
+        TRANSCRIPTS.duringFetch = id -> {
+            if (id.equals("vid00000001")) {
+                videos.summarizeNow(second, false);
+                TRANSCRIPTS.answers.put("vid00000002", new TranscriptSource.TranscriptException("429"));
+            }
+        };
+
+        videos.process();
+
+        VideoTranscript t = transcriptRepository.findById(second).orElseThrow();
+        assertThat(t.getStatus()).isEqualTo(VideoTranscriptStatus.OK);
+        assertThat(t.getTranscript()).isEqualTo("heute geht es um Kernel");
+        assertThat(t.getSummary()).isEqualTo("- Punkt eins\n- **Punkt** zwei");
+        assertThat(TRANSCRIPTS.calls).containsExactly("vid00000001", "vid00000002");
+        assertThat(CHATS).hasSize(1);
     }
 }

@@ -32,6 +32,12 @@ public record NotificationSettings(
 
     public static final String DEFAULT_SERVER = "https://ntfy.sh";
 
+    @Override
+    public String toString() {
+        // Token und Passwort erscheinen nie in Logs
+        return "NotificationSettings[" + serverUrl + "]";
+    }
+
     public boolean configured() {
         return topic != null;
     }

@@ -31,5 +31,15 @@ public record NotificationProperties(
         timeout = timeout == null ? Duration.ofSeconds(10) : timeout;
         schedulerEnabled = schedulerEnabled == null ? Boolean.TRUE : schedulerEnabled;
         zone = zone == null ? ZoneId.systemDefault() : zone;
+        // Solche Werte würden Benachrichtigungen stillschweigend verschlucken; lieber beim Start melden
+        require(hourlyLimit >= 1, "hourly-limit muss mindestens 1 sein");
+        require(maxRetries >= 0, "max-retries darf nicht negativ sein");
+        require(!retryDelay.isNegative(), "retry-delay darf nicht negativ sein");
+    }
+
+    private static void require(boolean valid, String message) {
+        if (!valid) {
+            throw new IllegalArgumentException("reader.notifications." + message + ".");
+        }
     }
 }

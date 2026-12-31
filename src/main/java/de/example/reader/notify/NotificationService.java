@@ -274,7 +274,7 @@ public class NotificationService {
 
     private static String truncate(String text, int max) {
         String clean = text.strip();
-        return clean.length() <= max ? clean : clean.substring(0, max - 1).strip() + "…";
+        return clean.length() <= max ? clean : TextUtils.limit(clean, max - 1).strip() + "…";
     }
 
     private static void sleep(Duration delay) {

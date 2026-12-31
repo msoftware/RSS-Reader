@@ -52,7 +52,8 @@ public record ArticleListItemDto(
     static String teaser(String summary) {
         StringBuilder sb = new StringBuilder();
         for (String line : summary.split("\\R")) {
-            String text = line.strip().replaceFirst("^[-*•]\\s*", "").replace("**", "").strip();
+            // Fettschrift zuerst, sonst gilt das erste Sternchen von „**Punkt**“ als Spiegelstrich
+            String text = line.replace("**", "").strip().replaceFirst("^(?:[-*]\\s+|•\\s*)", "").strip();
             if (!text.isEmpty()) {
                 sb.append(sb.isEmpty() ? "" : " · ").append(text);
             }

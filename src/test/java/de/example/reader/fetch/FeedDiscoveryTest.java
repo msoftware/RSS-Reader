@@ -3,6 +3,8 @@ package de.example.reader.fetch;
 import de.example.reader.support.Fixtures;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class FeedDiscoveryTest {
@@ -34,5 +36,15 @@ class FeedDiscoveryTest {
     @Test
     void returnsEmptyListWithoutFeeds() {
         assertThat(discovery.discover(html("page-no-feed.html"))).isEmpty();
+    }
+
+    /** Ohne Zeichensatz im Content-Type gilt die Angabe im HTML, sonst werden Umlaute im Titel zerstört. */
+    @Test
+    void readsCharsetFromMetaTag() {
+        String page = "<html><head><meta charset=\"iso-8859-1\"><link rel=\"alternate\" type=\"application/rss+xml\" "
+                + "title=\"Müllers Blog\" href=\"/feed\"></head></html>";
+        FetchResponse response = new FetchResponse(false, page.getBytes(StandardCharsets.ISO_8859_1), "text/html", null,
+                null, "https://site.example.org/", null);
+        assertThat(discovery.discover(response)).extracting(FeedCandidate::title).containsExactly("Müllers Blog");
     }
 }
