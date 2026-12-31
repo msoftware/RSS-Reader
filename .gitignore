@@ -21,3 +21,8 @@ frontend/playwright-report/
 .DS_Store
 Thumbs.db
 .obsidian/
+
+# Lokale Sicherung und Review-Protokoll
+/data.tgz
+/code-review.jsonl
+/bilder
