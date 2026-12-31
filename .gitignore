@@ -26,3 +26,6 @@ Thumbs.db
 /data.tgz
 /code-review.jsonl
 /bilder
+
+.env
+midscene_run/
