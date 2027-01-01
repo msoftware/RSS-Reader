@@ -4,7 +4,7 @@
 
 ## Zweck
 
-Die Artikelliste durchswitchen: verschiedene Ansichten, Filter, Sortierung und die Suche (einschließlich „Nach Bedeutung" mit KI).
+Führung durch die Artikelliste: verschiedene Ansichten, Filter, Sortierung und die Suche (einschließlich „Nach Bedeutung" mit KI).
 
 ## Ansichten
 
@@ -36,7 +36,7 @@ Die Artikelliste hat zwei Darstellungen, umschaltbar über die Kopfzeile oder di
 - **Alle als gelesen markieren:** Kopfzeilen-Symbol (Tastenkürzel **Shift + A**).
 - **Sortierung** (in Abo-/Ordneransicht): „Neueste zuerst", „Älteste zuerst" oder „Wichtig für dich" (KI-basiert, erfordert Training; siehe [KI-Funktionen](ki-funktionen.md)).
 - **Ausgeblendete Artikel:** Schalter „Ausgeblendete zeigen/verbergen" – von Regeln ausgeblendete Artikel sind standardmäßig verborgen (Kennzeichen `visibility_off` „Von einer Regel ausgeblendet").
-- **Digest** (KI): Knopf in Abo-/Ordneransicht, ungelesene Artikel thematisch zusammenzufassen (siehe [KI-Funktionen](ki-funktionen.md)).
+- **Digest** (KI): Knopf in Abo-/Ordneransicht. Der **Digest-Dialog** bündelt die ungelesenen Artikel **nach Themen**; über die **Zeitraum**-Auswahl wählst du „Seit gestern“ (Standard), „Letzte 3 Tage“ oder „Letzte 7 Tage“. Ist im gewählten Zeitraum nichts ungelesen, zeigt der Dialog einen entsprechenden Hinweis. Von dort aus lassen sich die erfassten Artikel auch als gelesen markieren (siehe [KI-Funktionen](ki-funktionen.md)).
 
 ## Suchen
 
@@ -59,7 +59,7 @@ In den **Einstellungen** (Karte „Lesen") kann **„Artikel beim Scrollen autom
 ## Mögliche Fehlermeldungen
 
 - **Keine Treffer:** Die Suche zeigt eine leere Ergebnisliste, wenn nichts gefunden wird.
-- **KI-Suche ohne Endpunkt:** „Nach Bedeutung" steht nur zur Verfügung, wenn ein KI-Endpunkt eingerichtet ist. *TODO: Verhalten ohne Endpunkt im Browser prüfen.*
+- **KI-Suche ohne Endpunkt:** Der Schalter „Nach Bedeutung" wird nur angezeigt, wenn die KI-Funktion `semanticSearch` verfügbar ist (Quelle: `stores/ai.ts`). **Kein KI-Endpunkt:** Der Schalter ist **ausgeblendet**. **Endpunkt konfiguriert, aber nicht verfügbar:** Der Schalter ist **deaktiviert**; ein Hover zeigt den Grund.
 
 ## Siehe auch
 

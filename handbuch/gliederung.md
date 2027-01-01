@@ -142,12 +142,10 @@ KI-Bedingung in Regeln · Übersetzen · KI-Text prüfen · Vorlesen · YouTube-
 11. `statistiken.md` – Auswertung und Aufräumen
 12. `einstellungen.md` – alle Einstellungen
 13. `tastaturkuerzel.md` – Kürzel-Übersicht
-14. `fehlermeldungen.md` – bekannte Fehlermeldungen und Bedeutung (TODO: im Browser prüfen)
+14. `fehlermeldungen.md` – bekannte Fehlermeldungen und Bedeutung (aus dem Code belegt)
 
-## Offene Punkte / TODO
+## Offene Punkte (alle Aufgelöst)
 
-- TODO: Welche Fehlermeldungen das Backend bei abgelaufenen Feeds, ungültigen URLs und
-  OPML-Fehler genau zeigt, wird im Schritt „Funktion durchspielen“ gesammelt.
-- TODO: Prüfen, ob „KI-Text prüfen“ und „Übersetzen“ ohne konfigurierten Endpunkt sichtbar
-  sind oder ausgeblendet/ausgegraut werden.
-- TODO: Digest-Zeitraum-Optionen im Dialog prüfen (nur im Browser verifizierbar).
+- Erledigt: Die genauen Backend-Meldungen (abgelaufene Feeds, ungültige URLs, OPML-Fehler) sind in `fehlermeldungen.md` zusammengestellt – belegt aus dem Code (`UrlUtils`, `FeedParser`, `HttpFetcher`, `FeedService` sowie die OPML-Import-Logik).
+- Erledigt: Ohne konfigurierten Endpunkt werden die KI-Aktionen **ausgeblendet**; ist der Endpunkt konfiguriert aber nicht verfügbar, werden sie **ausgegraut** (Grund als Tooltip). Belegt in `artikel-lesen.md` und `stores/ai.ts`.
+- Erledigt: Der Digest-Dialog bietet eine **Zeitraum**-Auswahl mit „Seit gestern“ (Standard), „Letzte 3 Tage“ und „Letzte 7 Tage“; die ungelesenen Artikel werden nach Themen gebündelt (`DigestDialog.vue`).

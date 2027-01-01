@@ -49,11 +49,44 @@
 | Rote Quasar-Meldung (unten) | Backend-Fehlermeldung wird so angezeigt; Wortlaut je nach Operation. |
 | „Seite nicht gefunden" (404) | Ungültige Adresse; zur Startseite zurück. |
 
-## Offene Punkte (TODO)
+## Beim Hinzufügen eines Abos
 
-- *TODO: Exakte Meldung bei ungültiger Feed-URL beim Hinzufügen live erfassen.*
-- *TODO: OPML-Import – Meldung bei fehlerhafter Datei erfassen.*
-- *TODO: Meldung bei fehlgeschlagenem Volltext-Abruf prüfen.*
+Erscheinen **unter dem Adressfeld** im Dialog „Abo hinzufügen“ (Quelle: `UrlUtils`, `FeedParser`, `HttpFetcher`, `FeedService`):
+
+| Meldung | Bedeutung |
+| --- | --- |
+| „Bitte eine Adresse angeben.“ | Leere Eingabe. |
+| „Nur Adressen mit http oder https werden unterstützt.“ | Adresse ohne http/https. |
+| „Ungültige Adresse: …“ | Adresse nicht parsebar. |
+| „Kein gültiger RSS- oder Atom-Feed: …“ | Seite ist kein Feed. |
+| „HTTP-Fehler …“ | Server meldet einen Fehler; dahinter Code und Zusatz (siehe unten). |
+| „Zeitüberschreitung nach … s“ | Server antwortet nicht (zeitgerecht). |
+| „Verbindung fehlgeschlagen: …“ | Keine/fehlerhafte Verbindung. |
+| „Lesen der Antwort fehlgeschlagen: …“ | Antwort konnte nicht gelesen werden. |
+| „Abruf abgebrochen“ | Abruf wurde abgebrochen. |
+| „Antwort größer als … MB“ | Antwort zu groß. |
+| „Dieser Feed ist bereits abonniert“ | Duplikat (HTTP 409). |
+
+**Zusätze zu „HTTP-Fehler“** (`describeStatus`): „(Zugriff verweigert)“ (401, 403), „(nicht gefunden)“ (404), „(dauerhaft entfernt)“ (410), „(zu viele Anfragen)“ (429), „(Serverfehler)“ (ab 500). Beispiel: „HTTP-Fehler 404 (nicht gefunden)“.
+
+**Mehrere Feeds:** Bei HTTP 409 mit Kandidaten erscheint darunter „Auf dieser Seite gibt es mehrere Feeds:“ zur Auswahl.
+
+## OPML-Import
+
+| Meldung | Bedeutung |
+| --- | --- |
+| „Die Datei ist größer als 5 MB oder hat den falschen Typ.“ | Frontend-Prüfung (falscher Typ oder zu groß). |
+| „Die Datei ist größer als 5 MB.“ | Backend (HTTP 413). |
+| „Bereits abonniert“ | Grund für einen übersprungenen Eintrag. |
+| „Adresse ist zu lang.“ | Grund für einen fehlerhaften Eintrag. |
+
+Der Abschlussbericht lautet: „X neue Abos importiert, Y übersprungen, Z fehlerhaft.“ plus neu angelegte Feed-Ordner.
+
+## Volltext
+
+| Meldung | Bedeutung |
+| --- | --- |
+| „Der Volltext konnte nicht geladen werden, es bleibt der Inhalt aus dem Feed.“ | Vorschau im Dialog „Feed-Einstellungen“, wenn der Volltext nicht laden war. |
 
 ## Siehe auch
 

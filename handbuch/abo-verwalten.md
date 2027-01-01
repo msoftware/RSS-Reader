@@ -6,7 +6,7 @@
 
 Bestehende Abos umbenennen, verschieben, abrufen, einstellen und abbestellen sowie Feed-Ordner organisieren und Abos per OPML importieren/exportieren.
 
-> **Hinweis:** Dieses Kapitel stützt sich auf den Code (`NavFeedItem.vue`, `NavTree.vue`, `FeedSettingsDialog`). *TODO: Screenshot des Abo-Kontextmenüs im Browser ergänzen.*
+> **Hinweis:** Dieses Kapitel stützt sich auf den Quellcode (`NavFeedItem.vue`, `NavTree.vue`, `FeedSettingsDialog.vue`); Menü und Dialoge sind daher in ihrer exakten Struktur dokumentiert.
 
 ## Das Kontextmenü eines Abos
 
@@ -17,7 +17,7 @@ Bestehende Abos umbenennen, verschieben, abrufen, einstellen und abbestellen sow
 - **Abrufen** – den Feed sofort neu abrufen.
 - **Feed-Einstellungen …** – die Einstellungen des Abos öffnen (siehe unten).
 - **Bei neuen Artikeln benachrichtigen** – Benachrichtigung für dieses Abo umschalten (Häkchen).
-- **Abbestellen** – das Abo (und seine Artikel) entfernen.
+- **Abbestellen** – entfernt das Abo. Die Rückfrage „Abo abbestellen?“ warnt: „⟨Name⟩ wird abbestellt. Artikel mit Stern oder in einem Speicherordner bleiben erhalten.“ (Buttons: „Abbrechen“, „Abbestellen“).
 
 ### Statussymbole an einem Abo
 
@@ -27,19 +27,26 @@ Bestehende Abos umbenennen, verschieben, abrufen, einstellen und abbestellen sow
 
 ## Feed-Einstellungen
 
-Über **„Feed-Einstellungen …"** im Kontextmenü lassen sich pro Abo anpassen:
+Über **„Feed-Einstellungen …"** im Kontextmenü öffnet sich ein Dialog mit vier Reitern (der letzte nur bei Web-Feeds):
 
-- **Titel** und **Feed-Ordner**
-- **Abrufintervall** (abweichend vom globalen Intervall)
-- **Abruf pausieren**
-- **Eigener User-Agent**
-- **Volltext laden** (anstatt nur der Feed-Kurzfassung)
-- **Selektor für Haupttext** (CSS-Selektor, um den Artikelvolltext zu bestimmen)
-- **Elemente entfernen** (CSS-Selektoren, um Störelemente aus dem Text zu entfernen)
-- **Umschreib-Regeln** (regulärer Ausdruck → ersetzen durch)
-- **Vorschau** und **„Auf vorhandene anwenden"**
+**Reiter „Allgemein"**
+- **Titel** (Hinweis: „leer = Titel aus dem Feed") und **Feed-Ordner**
+- **Abrufintervall**: „Standard (Einstellung der App)", „15 Min.", „30 Min.", „1 Std.", „3 Std.", „6 Std.", „24 Std.", „1 Tag", „2 Tage", „3 Tage", „1 Woche"
+- **Eigener User-Agent** (Hinweis: „leer = User-Agent der App")
+- Schalter **„Abruf pausieren"**: „Pausierte Abos werden nur abgerufen, wenn du „Abrufen" im Kontextmenü wählst."
+- Darunter: die **Adresse** (schreibgeschützt)
 
-*TODO: Dialog im Browser verifizieren und Screenshot ergänzen.*
+**Reiter „Inhalt"**
+- Schalter **„Volltext laden"**: „Lädt bei neuen Artikeln die Originalseite und übernimmt deren Haupttext. Hilft bei Feeds, die nur einen Anriss liefern."
+- **Selektor für Haupttext** (nur aktiv, wenn „Volltext laden" an ist)
+- **Elemente entfernen** (CSS-Selektoren, einer pro Zeile, z. B. `.ad, .newsletter-box`)
+
+**Reiter „Umschreib-Regeln"**
+- Regeln werden der Reihe nach ausgeführt; Typ wählbar: **„Element entfernen"**, **„Text ersetzen"** (Ziel Titel/Inhalt, regulärer Ausdruck, Ersetzung mit `$1` für Gruppen), **„Bild oben einfügen"** (fügt das Bild aus enclosure/media:thumbnail oben ein). Bis zu 20 Regeln, umsortierbar.
+
+**Reiter „Webseite"** (nur bei Web-Feeds): dieselbe Selektor-Maske wie beim Hinzufügen (siehe [Abo hinzufügen](abo-hinzufuegen.md)).
+
+Unten: **„Vorschau"** (Vorher/Nachher am neuesten Artikel), **„Auf vorhandene anwenden"**, **„Abbrechen"** und **„Speichern"**.
 
 ## Feed-Ordner
 
@@ -57,7 +64,7 @@ Siehe auch [Fehlermeldungen](fehlermeldungen.md) für OPML-Fehler.
 ## Mögliche Fehlermeldungen
 
 - **Abo mit Fehlerstatus:** Warnsymbol am Abo; Details im Tooltip und auf der [Statistik-Seite](statistiken.md).
-- **OPML-Import:** Fehlerhafte oder übersprungene Einträge werden im Import-Bericht ausgewiesen. *TODO: Berichtsgenauigkeit im Browser prüfen.*
+- **OPML-Import:** Der Bericht zeigt: „X neue Abos importiert, Y übersprungen, Z fehlerhaft." plus neu angelegte Feed-Ordner. Übersprungene Einträge haben den Grund „Bereits abonniert"; fehlerhafte Einträge zeigen den Grund (z. B. „Adresse ist zu lang." oder die Abrufmeldung).
 
 ## Siehe auch
 

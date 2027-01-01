@@ -28,18 +28,24 @@ Sobald ein Artikel aufgeklappt ist, stehen folgende Aktionen zur Verfügung:
 
 ## Weiterführende Lese-Funktionen
 
+**Vorlesen** nutzt die Stimme des Browsers und ist **immer verfügbar** – unabhängig von einer KI.
+
 Ist ein **KI-Endpunkt** konfiguriert (siehe [KI-Funktionen](ki-funktionen.md)), stehen zusätzlich bereit:
 
 - **Zusammenfassen** – den Artikel KI-mäßig zusammenfassen.
 - **Übersetzen** – den Artikel in einer anderen Sprache anzeigen.
 - **Ähnliche Artikel** – verwandte Artikel vorschlagen.
-- **Vorlesen** – den Artikel mit der Browser-Stimme vorlesen.
 
-*TODO: Sichtbarkeit dieser Aktionen ohne konfigurierten KI-Endpunkt im Browser prüfen (ausgeblendet oder ausgegraut).*
+### Sichtbarkeit ohne KI-Endpunkt
+
+Die App entscheidet pro Funktion, ob sie KI-Angebote zeigt (Quelle: `stores/ai.ts`):
+
+- **Kein KI-Endpunkt konfiguriert:** Die KI-Knöpfe werden **vollständig ausgeblendet**. Der Rest der App – inklusive Vorlesen – funktioniert normal weiter.
+- **KI-Endpunkt konfiguriert, aber nicht verfügbar** (z. B. Authentifizierungsfehler): Die Knöpfe sind **ausgegraut**; ein Hover zeigt den Grund als Tooltip.
 
 ## Mögliche Fehlermeldungen
 
-- **Original nicht erreichbar:** Schlägt das Laden des Original-Artikels fehl, wird ein Fehler angezeigt. *TODO: Wortlaut erfassen.*
+- **Original nicht erreichbar:** „Original öffnen“ (und ein Klick auf den Titel) öffnet die externe Website in einem **neuen Browser-Tab** (`target="_blank"`). Die App lädt das Original **nicht** selbst; ist die Seite nicht erreichbar, zeigt der **Browser** seine eigene Fehlerseite (keine Meldung in der App).
 - **KI-Funktionen ohne Endpunkt:** Nicht verfügbar, sofern kein KI-Endpunkt eingerichtet ist.
 
 ## Siehe auch

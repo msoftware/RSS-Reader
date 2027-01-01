@@ -52,8 +52,9 @@ Nach dem Anlegen ist das Abo (hier „DER SPIEGEL – Schlagzeilen – Tops") in
 
 ## Mögliche Fehlermeldungen
 
-- **Ungültige Adresse / Feed nicht gefunden:** Wird die eingegebene URL nicht als Feed erkannt oder ist nicht erreichbar, zeigt das Backend eine Fehlermeldung. *TODO: genaue Wortlaut-Meldung im Browser verifizieren.*
-- **Mehrfach-Feeds:** Bietet eine Website mehrere Feeds an, fragt die App zur Auswahl. *TODO: Dialog im Browser verifizieren.*
+- **Ungültige Adresse / kein Feed:** Unter dem Adressfeld erscheint eine präzise Meldung, z. B. „Bitte eine Adresse angeben.", „Nur Adressen mit http oder https werden unterstützt.", „Ungültige Adresse: …", „Kein gültiger RSS- oder Atom-Feed: …" oder „HTTP-Fehler 404 (nicht gefunden)". Vollständige Liste: [Fehlermeldungen](fehlermeldungen.md).
+- **Mehrfach-Feeds:** Findet die App mehrere Feeds auf der Seite (HTTP 409), wird darunter „Auf dieser Seite gibt es mehrere Feeds:" zur Auswahl angezeigt; der Bestätigungs-Button heißt dann „Ausgewählten Feed abonnieren".
+- **Duplikat:** „Dieser Feed ist bereits abonniert".
 
 ## Siehe auch
 

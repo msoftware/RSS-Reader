@@ -2,7 +2,7 @@
 
 Willkommen beim Handbuch zum selbst gehosteten **RSS Reader**. Es beschreibt alle Funktionen der Weboberfläche so, wie sie im Test durchgespielt und im Quelltext nachgeprüft wurden.
 
-> **Stand:** Alle Beschreibungen basieren auf dem tatsächlich gesehenen UI und dem Code. Nicht verifizierbare Stellen sind mit *TODO* markiert.
+> **Stand:** Alle Beschreibungen basieren auf dem tatsächlich gesehenen UI und dem Quellcode. Aussagen, die sich nicht live auslösen ließen, sind im Code belegt (die Quelle ist im jeweiligen Kapitel genannt).
 
 ## Inhalt
 

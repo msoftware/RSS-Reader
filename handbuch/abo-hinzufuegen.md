@@ -22,19 +22,19 @@ Neue Abos zu RSS-/Atom-Feeds oder zu Websites (die keinen eigenen Feed haben) zu
 
 ## Besonderheiten
 
-- **Mehrere Feeds je Website:** Bietet eine Website mehrere Feeds an, erscheint eine **Auswahl**, aus der du den passenden Feed auswählst. *TODO: Auswahldialog im Browser verifizieren.*
-- **YouTube:** Für YouTube-Feeds kann **„Shorts weglassen"** aktiviert werden. *TODO: Option im Browser verifizieren.*
+- **Mehrere Feeds je Website:** Findet die App auf der Seite mehrere Feeds (der Server antwortet mit HTTP 409), erscheint darunter die Auswahl **„Auf dieser Seite gibt es mehrere Feeds:"** mit Funkbuttons je Feed (Titel, Typ und URL). Der Bestätigungs-Button heißt dann **„Ausgewählten Feed abonnieren"**.
+- **YouTube:** Erscheint bei einer `youtube.com`- oder `youtu.be`-Adresse das Kontrollkästchen **„Shorts weglassen"** ein. Hinweis: „YouTube-Kanal, Playlist oder Video: Die App abonniert den Feed des Kanals bzw. der Playlist. Er enthält die 15 neuesten Videos."
 - **Website ohne Feed:** Über die Quelle **„Webseite ohne Feed"** kannst du fast jede Website per **CSS-Selektoren** als Feed nachbilden:
   - Selektor für den **Eintrag** (Artikel-Container)
   - Selektoren für **Titel**, **Link**, **Datum**, **Datumsformat**, **Zusammenfassung** und **Bild**
   - Eine **„Vorschau"** zeigt, wie die erkannten Einträge aussehen.
 
-  *TODO: Selektor-Maske und Vorschau im Browser verifizieren.*
+  Die Maske enthält folgende Felder (Pflichtfelder mit \*): **„Eintrag (Selektor für jeden Artikel) \*"** (z. B. `article.teaser`), **„Titel \*"**, **„Link \*"** (Attribut `href`), sowie optional **Datum**, **Datumsformat**, **Zusammenfassung** und **Bild** (Attribut `src`). Mit **„Vorschau"** lädst du die ersten zehn erkannten Einträge zur Prüfung, bevor du speicherst.
 
 ## Mögliche Fehlermeldungen
 
-- **Adresse nicht erreichbar / kein Feed:** Die App kann die Adresse nicht als Feed laden und meldet einen Fehler. *TODO: genauen Wortlaut im Browser erfassen.*
-- **Leere oder ungültige Eingabe:** Das Dialogfeld validiert die Eingabe. *TODO: Validierungstexte erfassen.*
+- **Ungültige oder nicht erreichbare Adresse:** Unter dem Adressfeld erscheint eine präzise Meldung, z. B. „Bitte eine Adresse angeben.", „Nur Adressen mit http oder https werden unterstützt.", „Ungültige Adresse: …", „Kein gültiger RSS- oder Atom-Feed: …", „HTTP-Fehler 404 (nicht gefunden)", „Zeitüberschreitung nach … s" oder „Verbindung fehlgeschlagen: …". Vollständige Liste: [Fehlermeldungen](fehlermeldungen.md).
+- **Duplikat:** „Dieser Feed ist bereits abonniert".
 
 ## Siehe auch
 

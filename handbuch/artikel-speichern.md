@@ -23,7 +23,7 @@ Speicherordner legst, benennst und löschst du in der Seitenleiste im Abschnitt 
 
 ![Dialog „Speichern in …"](images/05-speichern-in-dialog.jpeg)
 
-Ist ein KI-Endpunkt konfiguriert, schlägt die App außerdem **Ordner** vor (Embedding-basiert). *TODO: KI-Vorschläge im Browser verifizieren.*
+Ist ein **KI-Endpunkt** konfiguriert und die Funktion „Ordner vorschlagen" verfügbar, schlägt die App zusätzlich **Ordner** vor (Embedding-basiert) – gekennzeichnet mit einem **„Vorschlag"**-Badge (max. 2, nicht vorbelegt). **Ohne KI-Endpunkt:** keine Vorschläge (Quelle: `stores/ai.ts`, Funktion `folderSuggestions`; `SaveToDialog.vue`).
 
 ## Eine Seite speichern („Seite speichern")
 
@@ -46,8 +46,8 @@ Damit du die gerade angesehene Seite mit einem Klick speichern kannst:
 
 ## Mögliche Fehlermeldungen
 
-- **Speichern ohne Ordner:** *TODO: Verhalten/Validierung im Browser prüfen.*
-- **Seite nicht speicherbar:** *TODO: Fehlerfall im Browser prüfen.*
+- **Speichern ohne Ordner:** Der Button **„Speichern"** ist **immer aktiv** (keine Pflichtauswahl). Bestätigst du **ohne Ordnerauswahl**, hat der Artikel **keinen Speicherordner** (er wird nicht abgelegt). Willst du ablegen, wähle einen Ordner oder lege einen neuen an („Anlegen", erst aktiv nach Eingabe eines Namens).
+- **Seite nicht ladbar:** Lässt sich die Seite nicht laden, erscheint ein orangefarbenes Banner: *„Die Seite ließ sich nicht laden (Fehler). Sie ist trotzdem mit Adresse und Titel gespeichert."* Ein Klick auf „Erneut laden“ versucht es später noch einmal. Die Seite wird also trotz Ladefehler mit Adresse und Titel gesichert (Quelle: `SavePageForm.vue`).
 
 ## Siehe auch
 

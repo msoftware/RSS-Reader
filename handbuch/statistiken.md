@@ -33,7 +33,7 @@ Die Tabelle listet pro Abo:
 
 ## Mögliche Fehlermeldungen
 
-- **Abbestellen:** Die Aktion ist durch eine Bestätigung geschützt; ein Abbestellen entfernt das Abo und seine Artikel. *TODO: Bestätigungstext im Browser erfassen.*
+- **Abbestellen:** Die Aktion ist durch eine Bestätigung geschützt. Im Einzelfall: Titel **„Abo abbestellen?“**, der Text nennt das Abo und warnt: *„Artikel mit Stern oder in einem Speicherordner bleiben erhalten.“* Die Buttons heißen „Abbrechen“ und „Abbestellen“. Bei der Mehrfachauswahl: **„N Abos abbestellen?“**, listet bis zu 5 Titel + „und N weitere“, mit demselben Hinweis.
 - **Fehlerhafte Abos:** Der Status „fehlerhaft" weist auf Probleme beim Abruf hin (siehe auch [Abos verwalten](abo-verwalten.md)).
 
 ## Siehe auch
