@@ -49,7 +49,9 @@ Folgende Umschalter stehen bereit (Original-Beschriftungen):
 - „Vorlesen (im Browser)"
 - „Neue YouTube-Videos aus dem Transkript zusammenfassen"
 
-> **Hinweise der App:** Dubletten, Suche nach Bedeutung, ähnliche Artikel, Ordnervorschläge und „Wichtig für dich" brauchen **Embeddings**. Lesesignale für „Wichtig für dich" bleiben auf diesem Rechner. **Vorlesen** nutzt die Stimmen des Browsers und funktioniert auch ohne Anbieter. **YouTube-Transkripte** holt das Programm **yt-dlp**, das separat installiert sein muss.
+> **Hinweise der App:** Dubletten, Suche nach Bedeutung, ähnliche Artikel, Ordnervorschläge und „Wichtig für dich“ brauchen **Embeddings**. Lesesignale für „Wichtig für dich“ bleiben auf diesem Rechner. **Vorlesen** nutzt die Stimmen des Browsers und funktioniert auch ohne Anbieter. **YouTube-Transkripte** holt das Programm **yt-dlp**, das separat installiert sein muss.
+>
+> **Sichtbarkeit der Knöpfe:** Die zugehörigen Knöpfe in der Oberfläche sind **ausgeblendet**, solange der Hauptschalter oder der jeweilige Umschalter aus ist (Ausnahme: Vorlesen braucht keinen Hauptschalter), und **ausgegraut** – mit Begründung als Tooltip – wenn die Funktion eingeschaltet, aber gerade nicht verfügbar ist (Quelle: `stores/ai.ts`).
 
 ## Weitere Einstellungen (aufklappbar)
 

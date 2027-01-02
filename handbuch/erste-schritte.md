@@ -10,13 +10,13 @@ So startest du den RSS Reader, verschaffst dir einen Überblick über die Oberfl
 
 Die Oberfläche besteht aus drei Bereichen:
 
-- **Kopfzeile** (oben): App-Titel „RSS Reader" (Link zur Startseite), Suchfeld, Schaltflächen zum Aktualisieren und für die Ansichtsumschaltung, der Filter „Ungelesen/Alle" sowie das Menü (⋮) mit Statistiken, Einstellungen, OPML-Import/-Export und Tastaturkürzeln.
+- **Kopfzeile** (oben): App-Titel „RSS Reader" (Link zur Startseite), Suchfeld, Schaltflächen **„Frage stellen“** (nur wenn die KI-Funktion eingeschaltet ist) und **„Seite speichern“**, dazu **„Aktualisieren“**, die Ansichtsumschaltung (Erweitert/Kompakt), der Filter „Ungelesen/Alle“, **„Alle als gelesen markieren“** sowie das Menü (⋮) mit Ansicht, Frage stellen, Statistiken, Einstellungen, OPML-Import/-Export und Tastaturkürzeln.
 - **Seitenleiste** (links): „Alle Artikel", „Mit Stern", „Gespeicherte Seiten", darunter die Speicherordner und die Abos (inkl. Feed-Ordner). Unten der Button **„Abo hinzufügen"**.
 - **Hauptbereich** (Mitte): die Artikelliste der jeweiligen Ansicht.
 
 ![Startseite](images/01-startseite.jpeg)
 
-Das Menü (⋮) in der Kopfzeile öffnet Statistiken, Einstellungen, OPML-Import/-Export und Tastaturkürzel:
+Das Menü (⋮) in der Kopfzeile öffnet unter anderem Statistiken, Einstellungen, OPML-Import/-Export und Tastaturkürzel:
 
 ![Hauptmenü](images/14-hauptmenue.jpeg)
 
@@ -27,14 +27,14 @@ Das Menü (⋮) in der Kopfzeile öffnet Statistiken, Einstellungen, OPML-Import
    ```
    powershell -File scripts/start.ps1
    ```
-   Das Skript baut Frontend und Backend und startet die Anwendung.
+   Das Skript **baut nicht selbst**: Es erwartet die gebaute Datei `target/rss-reader.jar` (vorher `./mvnw.cmd package` ausführen). Beim ersten Start erzeugt es zusätzlich ein CDS-Archiv für einen schnelleren Start. Alle weiteren Argumente gehen an die Anwendung (Quelle: `scripts/start.ps1`).
 3. **Im Browser öffnen:** Standardmäßig ist die App unter <http://localhost:8080> erreichbar.
 4. **Abweichender Port:** Ist Port 8080 bereits belegt, übergib einen anderen Port, z. B.:
    ```
    powershell -File scripts/start.ps1 --server.port=8081
    ```
    (So wurde das Handbuch getestet, weil Port 8080 durch einen anderen Dienst belegt war.)
-5. **Daten:** Die Datenbank (H2) und hochgeladene Dateien liegen im Verzeichnis `./data` neben der Anwendung.
+5. **Daten:** Die Datenbank (H2), der Suchindex und hochgeladene Dateien liegen im Ordner `data` im **aktuellen Verzeichnis** – beim Start aus dem Projektroot also `./data` (Quelle: `scripts/start.ps1`, `application.yml`).
 
 ## Dein erstes Abo anlegen
 

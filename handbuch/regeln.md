@@ -50,7 +50,7 @@ Sind noch keine Regeln vorhanden, erscheint der Hinweis **„Noch keine Regeln."
 ## Mögliche Fehlermeldungen
 
 - **Bedingungen sind optional:** Eine Regel **kann ohne Bedingungen** existieren – sie trifft dann **jeden** neuen Artikel im Geltungsbereich (Hinweis im Editor: „Ohne Bedingung trifft die Regel jeden neuen Artikel im Geltungsbereich.“). Der **Name** ist Pflicht; solange er leer ist, bleibt **„Speichern“** deaktiviert. Feld und Operator sind feste Auswahlen (kein Freitext), ein „ungültiger Operator“ kann daher nicht auftreten (Quelle: `RuleEditorDialog.vue`, `utils/rules.ts`).
-- **KI-Bedingung ohne Endpunkt:** Die Feld-Option **„KI-Bedingung“** wird nur angeboten, wenn die zugehörige KI-Funktion verfügbar oder bereits in Gebrauch ist. **Kein KI-Endpunkt:** Die Option ist **ausgeblendet**. **Konfiguriert, aber nicht verfügbar:** Ein Banner nennt den Grund (Quelle: `stores/ai.ts`, `RuleEditorDialog.vue`).
+- **KI-Bedingung:** Die Feld-Option **„KI-Bedingung“** wird nur angeboten, wenn die KI-Funktion eingeschaltet ist (Hauptschalter plus Umschalter „KI-Bedingungen in Regeln“) **oder** die Regel sie schon nutzt. Ist die Funktion eingeschaltet, aber nicht verfügbar (z. B. kein Endpunkt), nennt ein Banner den Grund; andernfalls steht dort „KI-Bedingungen sind in den KI-Einstellungen ausgeschaltet.“ (Quelle: `stores/ai.ts`, `RuleEditorDialog.vue`).
 
 ## Siehe auch
 

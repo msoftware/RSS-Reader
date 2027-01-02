@@ -24,7 +24,7 @@ Die Tabelle listet pro Abo:
 - **Titel** (ggf. mit Ordner-Zugehörigkeit und **Pause-Symbol**, wenn der Abruf pausiert ist),
 - **letzter Artikel** (Datum),
 - **Ungelesen**, **Geöffnet**, **Gespeichert** (Zähler),
-- **Status**: z. B. **„inaktiv seit 90 Tagen"** oder **„fehlerhaft"**.
+- **Status**: **„OK"**, **„Inaktiv"** (seit 90 Tagen kein neuer Artikel) oder **„Fehlerhaft"**.
 
 ## Filtern und Aufräumen
 

@@ -10,6 +10,8 @@ Artikel in Speicherordner ablegen und ganze Seiten per „Seite speichern" (auch
 
 Speicherordner legst, benennst und löschst du in der Seitenleiste im Abschnitt **„Speicherordner"** (per Kontextmenü). Gespeicherte Artikel eines Ordners sind über den Ordner-Eintrag in der Seitenleiste erreichbar.
 
+![Kontextmenü eines Speicherordners mit den Einträgen Umbenennen und Löschen](images/20-kontextmenue-speicherordner.jpeg)
+
 ## Einen Artikel speichern („Speichern in …")
 
 1. Öffne einen Artikel über **„Weiterlesen"** (siehe [Artikel lesen](artikel-lesen.md)).

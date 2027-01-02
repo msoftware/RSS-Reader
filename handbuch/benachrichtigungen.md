@@ -25,7 +25,7 @@ Regeln mit der Aktion **„Benachrichtigung senden"** schicken eine Push-Nachric
    - „Klick öffnet das Original" oder
    - „Klick öffnet den Artikel in der App".
    Ohne Adresse öffnet ein Klick auf die Nachricht den Originalartikel.
-7. **Optional – Ruhezeit** (von/bis, Standard 22:00–07:00):
+7. **Optional – Ruhezeit** (Schalter ist standardmäßig **aus**; Zeiten von/bis, Standard 22:00–07:00):
    > „Nachrichten in der Ruhezeit kommen gesammelt am Ende, außer mit Priorität 5."
 8. Klicke **„Speichern"**. Die Bestätigung lautet: *„Benachrichtigungen gespeichert"*.
 
@@ -36,7 +36,7 @@ Regeln mit der Aktion **„Benachrichtigung senden"** schicken eine Push-Nachric
 
 ## Abo-spezifische Benachrichtigungen
 
-Über das Kontextmenü eines Abos → **„Benachrichtigen"** kann ein einzelnes Abo benachrichtigt werden. Siehe [Abos verwalten](abo-verwalten.md).
+Über das Kontextmenü eines Abos → **„Bei neuen Artikeln benachrichtigen"** schaltest du Benachrichtigungen für ein einzelnes Abo ein oder aus (Häkchen). Bestätigung: *„Benachrichtigung für „⟨Abo⟩" eingeschaltet/ausgeschaltet"*. Intern legt die App dafür eine **Regel ohne Bedingung** mit der Aktion „Benachrichtigung senden" für dieses Abo an (Name „Neue Artikel: ⟨Abo⟩"; Quelle: `RuleService.java`). Siehe auch [Regeln](regeln.md) und [Abos verwalten](abo-verwalten.md).
 
 ## Mögliche Fehlermeldungen
 

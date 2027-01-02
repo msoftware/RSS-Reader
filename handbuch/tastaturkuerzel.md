@@ -18,7 +18,7 @@ Schnelle Navigation und Aktionen ohne Maus. Die vollständige Übersicht zeigt d
 | `s` | Stern (um)schalten |
 | `b` | „Speichern in …" |
 | `m` | Gelesen / ungelesen umschalten |
-| `v` | Original öffnen |
+| `v` | Original in neuem Tab öffnen |
 | `z` | Zusammenfassen (KI) |
 | `r` | Aktualisieren |
 | `Shift` + `A` | Alle als gelesen markieren |
@@ -26,11 +26,11 @@ Schnelle Navigation und Aktionen ohne Maus. Die vollständige Übersicht zeigt d
 | `/` | Suchfeld fokussieren |
 | `g` `a` | Gehe zu „Alle Artikel" |
 | `g` `s` | Gehe zu „Mit Stern" |
-| `Shift` + `J` / `Shift` + `K` | Nächstes / vorheriges Abo |
+| `Shift` + `J` / `Shift` + `K` | Nächstes / vorheriges Abo in der Seitenleiste |
 | `?` | Diese Übersicht öffnen |
-| `Esc` | Dialog / Artikel schließen |
+| `Esc` | Dialog schließen, Suchfeld verlassen |
 
-> **Hinweis:** Die Kürzel gelten, wenn der Fokus nicht in einem Texteingabefeld sitzt. Die Ansichtsumschaltung `1`/`2` wurde im Test verifiziert (kompakte Ansicht über `2`).
+> **Hinweis:** Die Kürzel gelten nur, wenn der Fokus nicht in einem Texteingabefeld sitzt **und kein Dialog geöffnet ist** (Quelle: `useKeyboardShortcuts.ts`). Die Ansichtsumschaltung `1`/`2` wurde im Test verifiziert (kompakte Ansicht über `2`).
 
 ## Siehe auch
 

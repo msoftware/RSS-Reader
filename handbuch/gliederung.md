@@ -117,9 +117,9 @@ Grundlage: `router/routes.ts`, `layouts/MainLayout.vue`, Seiten in `pages/`, Dia
 `j`/`k` nächster/vorheriger (öffnen + gelesen) · `n`/`p` ohne Öffnen · `o`/`Enter` öffnen/schließen ·
 `s` Stern · `b` Speichern in … · `m` gelesen/ungelesen · `v` Original · `z` Zusammenfassen (KI) ·
 `r` aktualisieren · `Shift+A` alle gelesen · `1`/`2` Ansicht · `/` Suche · `g a` Alle Artikel ·
-`g s` Mit Stern · `Shift+J`/`Shift+K` nächstes/vorheriges Abo · `?` Übersicht · `Esc` schließen
+`g s` Mit Stern · `Shift+J`/`Shift+K` nächstes/vorheriges Abo · `?` Übersicht · `Esc` Dialog schließen / Suchfeld verlassen
 
-## 8. KI-Funktionen (optional, ohne Endpunkt aus)
+## 8. KI-Funktionen (optional; ausgeblendet, solange nicht eingeschaltet)
 
 Zusammenfassung · Embeddings (Dubletten, Suche nach Bedeutung, ähnliche Artikel,
 Ordner-Vorschläge) · Digest · „Wichtig für dich“ (Training) · Frage stellen ·
@@ -146,6 +146,8 @@ KI-Bedingung in Regeln · Übersetzen · KI-Text prüfen · Vorlesen · YouTube-
 
 ## Offene Punkte (alle Aufgelöst)
 
+- Erledigt: Für das Kontextmenü (Abo und Speicherordner), den Feed-Einstellungen-Dialog, den OPML-Import sowie die Fehlerzustände „Bitte eine Adresse angeben.“ und „Seite nicht gefunden“ liegen jetzt Screenshots der laufenden App vor (`images/20`–`images/25`).
+
 - Erledigt: Die genauen Backend-Meldungen (abgelaufene Feeds, ungültige URLs, OPML-Fehler) sind in `fehlermeldungen.md` zusammengestellt – belegt aus dem Code (`UrlUtils`, `FeedParser`, `HttpFetcher`, `FeedService` sowie die OPML-Import-Logik).
-- Erledigt: Ohne konfigurierten Endpunkt werden die KI-Aktionen **ausgeblendet**; ist der Endpunkt konfiguriert aber nicht verfügbar, werden sie **ausgegraut** (Grund als Tooltip). Belegt in `artikel-lesen.md` und `stores/ai.ts`.
+- Erledigt: KI-Aktionen werden **ausgeblendet**, solange KI-Hauptschalter oder der jeweilige Funktionsumschalter aus sind (Ausnahme Vorlesen: braucht weder Hauptschalter noch Anbieter); sind sie eingeschaltet, aber nicht verfügbar, werden sie **ausgegraut** (Grund als Tooltip). Belegt in `artikel-lesen.md` und `stores/ai.ts`.
 - Erledigt: Der Digest-Dialog bietet eine **Zeitraum**-Auswahl mit „Seit gestern“ (Standard), „Letzte 3 Tage“ und „Letzte 7 Tage“; die ungelesenen Artikel werden nach Themen gebündelt (`DigestDialog.vue`).

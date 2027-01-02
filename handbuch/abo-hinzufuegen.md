@@ -34,6 +34,8 @@ Neue Abos zu RSS-/Atom-Feeds oder zu Websites (die keinen eigenen Feed haben) zu
 ## Mögliche Fehlermeldungen
 
 - **Ungültige oder nicht erreichbare Adresse:** Unter dem Adressfeld erscheint eine präzise Meldung, z. B. „Bitte eine Adresse angeben.", „Nur Adressen mit http oder https werden unterstützt.", „Ungültige Adresse: …", „Kein gültiger RSS- oder Atom-Feed: …", „HTTP-Fehler 404 (nicht gefunden)", „Zeitüberschreitung nach … s" oder „Verbindung fehlgeschlagen: …". Vollständige Liste: [Fehlermeldungen](fehlermeldungen.md).
+
+![Fehlermeldung „Bitte eine Adresse angeben.“ unter dem Adressfeld im Dialog „Abo hinzufügen“](images/24-abo-hinzufuegen-fehlermeldung.jpeg)
 - **Duplikat:** „Dieser Feed ist bereits abonniert".
 
 ## Siehe auch

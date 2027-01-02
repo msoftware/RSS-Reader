@@ -39,8 +39,8 @@
 | Meldung | Bedeutung / Abhilfe |
 | --- | --- |
 | Warn-Symbol am Abo (Tooltip mit `lastError`) | Letzter Abruf des Feeds ist fehlgeschlagen; Tooltip zeigt die Ursache. |
-| Status „fehlerhaft" (Statistiken) | Abo zuletzt mit Fehler abgerufen. |
-| Status „inaktiv seit 90 Tagen" (Statistiken) | Abo wurde länger nicht abgerufen. |
+| Status „Fehlerhaft" (Statistiken) | Abo zuletzt mit Fehler abgerufen. |
+| Status „Inaktiv" (Statistiken) | Seit 90 Tagen kein neuer Artikel (Filter „Nur inaktive"; Quelle: `utils/stats.ts`). |
 
 ## Allgemein
 
@@ -48,6 +48,8 @@
 | --- | --- |
 | Rote Quasar-Meldung (unten) | Backend-Fehlermeldung wird so angezeigt; Wortlaut je nach Operation. |
 | „Seite nicht gefunden" (404) | Ungültige Adresse; zur Startseite zurück. |
+
+![Fehlerseite „Seite nicht gefunden“ bei ungültiger Adresse](images/25-seite-nicht-gefunden.jpeg)
 
 ## Beim Hinzufügen eines Abos
 

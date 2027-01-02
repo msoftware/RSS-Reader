@@ -9,7 +9,7 @@ Willkommen beim Handbuch zum selbst gehosteten **RSS Reader**. Es beschreibt all
 ### Einstieg
 - [Erste Schritte](erste-schritte.md) – App starten, Oberfläche im Überblick
 - [Artikelliste](artikelliste.md) – Navigation, Filter, Ansicht, Suche
-- [Artikel lesen](artikel-lesen.md) – Artikel öffnen und die Aktionen nutzen (Stern, Teilen, Vorlesen, KI)
+- [Artikel lesen](artikel-lesen.md) – Artikel öffnen und die Aktionen nutzen (Stern, Speichern, Vorlesen, KI)
 
 ### Abos
 - [Abo hinzufügen](abo-hinzufuegen.md) – einen neuen Feed abonnieren

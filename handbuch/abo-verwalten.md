@@ -16,8 +16,10 @@ Bestehende Abos umbenennen, verschieben, abrufen, einstellen und abbestellen sow
 - **Verschieben** – das Abo in einen anderen (Feed-)Ordner verschieben.
 - **Abrufen** – den Feed sofort neu abrufen.
 - **Feed-Einstellungen …** – die Einstellungen des Abos öffnen (siehe unten).
-- **Bei neuen Artikeln benachrichtigen** – Benachrichtigung für dieses Abo umschalten (Häkchen).
+- **Bei neuen Artikeln benachrichtigen** – Benachrichtigung für dieses Abo umschalten (Häkchen). Intern legt die App dafür eine Regel ohne Bedingung mit der Aktion „Benachrichtigung senden“ für dieses Abo an (Name „Neue Artikel: …“; Quelle: `RuleService.java`). Bestätigung: „Benachrichtigung für das Abo eingeschaltet/ausgeschaltet“.
 - **Abbestellen** – entfernt das Abo. Die Rückfrage „Abo abbestellen?“ warnt: „⟨Name⟩ wird abbestellt. Artikel mit Stern oder in einem Speicherordner bleiben erhalten.“ (Buttons: „Abbrechen“, „Abbestellen“).
+
+![Kontextmenü eines Abos mit den Einträgen Umbenennen, Verschieben, Abrufen, Feed-Einstellungen, Bei neuen Artikeln benachrichtigen und Abbestellen](images/21-kontextmenue-abo.jpeg)
 
 ### Statussymbole an einem Abo
 
@@ -48,6 +50,8 @@ Bestehende Abos umbenennen, verschieben, abrufen, einstellen und abbestellen sow
 
 Unten: **„Vorschau"** (Vorher/Nachher am neuesten Artikel), **„Auf vorhandene anwenden"**, **„Abbrechen"** und **„Speichern"**.
 
+![Feed-Einstellungen-Dialog mit den Reitern Allgemein, Inhalt und Umschreib-Regeln](images/22-feed-einstellungen-dialog.jpeg)
+
 ## Feed-Ordner
 
 In der Seitenleiste (Abschnitt „Abos") lassen sich **Feed-Ordner** anlegen, umbenennen, löschen und abrufen (per Kontextmenü). Abos per **Drag-and-drop** in einen Ordner verschieben. Ordner lassen auf-/zuklappen. Ist die Seitenleiste ohne Abos, erscheint **„Noch keine Abos."**
@@ -58,6 +62,8 @@ In der Seitenleiste (Abschnitt „Abos") lassen sich **Feed-Ordner** anlegen, um
 
 - **Import:** Über das **Menü (⋮)** → „OPML-Import" oder in den **Einstellungen** → Karte „Abos" → „OPML-Import". Datei auswählen und importieren; ein Bericht zeigt, wie viele Abos importiert, als fehlerhaft oder übersprungen wurden.
 - **Export:** Über das Menü → „OPML-Export" oder Einstellungen → „OPML-Export" werden alle Abos als OPML-Datei exportiert.
+
+![OPML-Import-Dialog mit Datei-Auswahl und Hinweis zur Höchstgröße von 5 MB](images/23-opml-import-dialog.jpeg)
 
 Siehe auch [Fehlermeldungen](fehlermeldungen.md) für OPML-Fehler.
 
