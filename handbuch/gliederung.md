@@ -146,7 +146,7 @@ KI-Bedingung in Regeln · Übersetzen · KI-Text prüfen · Vorlesen · YouTube-
 
 ## Offene Punkte (alle Aufgelöst)
 
-- Erledigt: Für das Kontextmenü (Abo und Speicherordner), den Feed-Einstellungen-Dialog, den OPML-Import sowie die Fehlerzustände „Bitte eine Adresse angeben.“ und „Seite nicht gefunden“ liegen jetzt Screenshots der laufenden App vor (`images/20`–`images/25`).
+- Erledigt: Für das Kontextmenü (Abo und Speicherordner), den Feed-Einstellungen-Dialog, den OPML-Import sowie die Fehlerzustände „Bitte eine Adresse angeben.“ und „Seite nicht gefunden“ liegen jetzt Screenshots der laufenden App vor (`images/20`–`images/25`); zusätzlich das Feed-Ordner-Kontextmenü (`images/26`) und die Feeds-Auswahl bei mehreren gefundenen Feeds per HTTP 409 (`images/27`, mit lokaler Testseite).
 
 - Erledigt: Die genauen Backend-Meldungen (abgelaufene Feeds, ungültige URLs, OPML-Fehler) sind in `fehlermeldungen.md` zusammengestellt – belegt aus dem Code (`UrlUtils`, `FeedParser`, `HttpFetcher`, `FeedService` sowie die OPML-Import-Logik).
 - Erledigt: KI-Aktionen werden **ausgeblendet**, solange KI-Hauptschalter oder der jeweilige Funktionsumschalter aus sind (Ausnahme Vorlesen: braucht weder Hauptschalter noch Anbieter); sind sie eingeschaltet, aber nicht verfügbar, werden sie **ausgegraut** (Grund als Tooltip). Belegt in `artikel-lesen.md` und `stores/ai.ts`.

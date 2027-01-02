@@ -22,7 +22,9 @@ Neue Abos zu RSS-/Atom-Feeds oder zu Websites (die keinen eigenen Feed haben) zu
 
 ## Besonderheiten
 
-- **Mehrere Feeds je Website:** Findet die App auf der Seite mehrere Feeds (der Server antwortet mit HTTP 409), erscheint darunter die Auswahl **„Auf dieser Seite gibt es mehrere Feeds:"** mit Funkbuttons je Feed (Titel, Typ und URL). Der Bestätigungs-Button heißt dann **„Ausgewählten Feed abonnieren"**.
+- **Mehrere Feeds je Website:** Findet die App auf der Seite mehrere Feeds (der Server antwortet mit HTTP 409), erscheint darunter die Auswahl **"Auf dieser Seite gibt es mehrere Feeds:"** mit Funkbuttons je Feed (Titel, Typ und URL). Der Bestätigungs-Button heißt dann **„Ausgewählten Feed abonnieren“**.
+
+![Auswahl mehrerer gefundener Feeds im Dialog „Abo hinzufügen“: Hinweis „Auf dieser Seite gibt es mehrere Feeds:“, Funkbuttons je Feed und der Button „Ausgewählten Feed abonnieren“](images/27-mehrere-feed-kandidaten.jpeg)
 - **YouTube:** Erscheint bei einer `youtube.com`- oder `youtu.be`-Adresse das Kontrollkästchen **„Shorts weglassen"** ein. Hinweis: „YouTube-Kanal, Playlist oder Video: Die App abonniert den Feed des Kanals bzw. der Playlist. Er enthält die 15 neuesten Videos."
 - **Website ohne Feed:** Über die Quelle **„Webseite ohne Feed"** kannst du fast jede Website per **CSS-Selektoren** als Feed nachbilden:
   - Selektor für den **Eintrag** (Artikel-Container)

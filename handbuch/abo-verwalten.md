@@ -54,7 +54,9 @@ Unten: **„Vorschau"** (Vorher/Nachher am neuesten Artikel), **„Auf vorhanden
 
 ## Feed-Ordner
 
-In der Seitenleiste (Abschnitt „Abos") lassen sich **Feed-Ordner** anlegen, umbenennen, löschen und abrufen (per Kontextmenü). Abos per **Drag-and-drop** in einen Ordner verschieben. Ordner lassen auf-/zuklappen. Ist die Seitenleiste ohne Abos, erscheint **„Noch keine Abos."**
+In der Seitenleiste (Abschnitt „Abos") lassen sich **Feed-Ordner** anlegen, umbenennen, löschen und abrufen (Menüeinträge: „Umbenennen“, „Abrufen“, „Löschen“; Quelle: `NavTree.vue`). Abos per **Drag-and-drop** in einen Ordner verschieben. Ordner lassen auf-/zuklappen. Ist die Seitenleiste ohne Abos, erscheint **„Noch keine Abos."**
+
+![Kontextmenü eines Feed-Ordners mit den Einträgen Umbenennen, Abrufen und Löschen](images/26-kontextmenue-feedordner.jpeg)
 
 > **Nicht verwechseln:** *Feed-Ordner* sortieren **Abos**; *Speicherordner* (Abschnitt „Speicherordner") sammeln **gespeicherte Artikel** (siehe [Artikel speichern](artikel-speichern.md)).
 
